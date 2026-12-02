@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DCM-NLP · Phân tích & Trực quan hóa Dataset IHC & SBIC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-elev: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --ihc: #2563eb;
+      --ihc-soft: rgba(37, 99, 235, 0.1);
+      --sbic: #7c3aed;
+      --sbic-soft: rgba(124, 58, 237, 0.1);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.12);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.11);
+      --info: #0284c7;
+      --info-soft: rgba(2, 132, 199, 0.12);
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --grid-line: rgba(148, 163, 184, 0.2);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-elev: #111827;
+      --bg-subtle: #1e293b;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-soft: #94a3b8;
+      --ihc: #60a5fa;
+      --ihc-soft: rgba(96, 165, 250, 0.15);
+      --sbic: #a78bfa;
+      --sbic-soft: rgba(167, 139, 250, 0.15);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.15);
+      --info: #38bdf8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      --grid-line: rgba(148, 163, 184, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* Sticky Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 800;
+      font-size: 0.98rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--ihc), var(--sbic));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 0.42rem 0.75rem;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--text);
+      background: var(--bg-subtle);
+    }
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      padding: 0.42rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .theme-btn:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+
+    /* Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2.25rem 2.25rem 2rem;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 2rem;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--ihc), var(--sbic), var(--success));
+    }
+    .hero-badges {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.9rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.26rem 0.68rem;
+      border-radius: 999px;
+      letter-spacing: 0.01em;
+    }
+    .pill-ihc { background: var(--ihc-soft); color: var(--ihc); }
+    .pill-sbic { background: var(--sbic-soft); color: var(--sbic); }
+    .pill-neutral { background: var(--bg-subtle); color: var(--text-muted); }
+    .pill-danger { background: var(--danger-soft); color: var(--danger); }
+    .pill-warning { background: var(--warning-soft); color: var(--warning); }
+    .pill-success { background: var(--success-soft); color: var(--success); }
+    .pill-info { background: var(--info-soft); color: var(--info); }
+
+    .hero h1 {
+      font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 0.7rem;
+    }
+    .hero p {
+      color: var(--text-muted);
+      max-width: 78ch;
+      font-size: 0.98rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1rem;
+      margin-top: 1.6rem;
+    }
+    .kpi {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.05rem 1.15rem;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-soft);
+      margin-bottom: 0.35rem;
+    }
+    .kpi-val {
+      font-size: 1.7rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    /* Sections */
+    section {
+      margin-top: 2.75rem;
+      scroll-margin-top: 76px;
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-head h2 {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .section-head p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-top: 0.25rem;
+    }
+    .sec-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+    @media (max-width: 960px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.35rem;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .card-sub {
+      font-size: 0.82rem;
+      color: var(--text-soft);
+      margin-top: 0.15rem;
+    }
+    .chart-box {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+    .chart-box.tall { height: 360px; }
+    .chart-box.short { height: 260px; }
+
+    /* Pipeline / Schema Flow */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 900px) {
+      .pipeline { grid-template-columns: 1fr; }
+    }
+    .stage-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--ihc);
+      border-radius: var(--radius-sm);
+      padding: 1.15rem;
+      position: relative;
+      box-shadow: var(--shadow);
+    }
+    .stage-card.sbic-stage { border-top-color: var(--sbic); }
+    .stage-num {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ihc);
+      margin-bottom: 0.3rem;
+    }
+    .stage-card.sbic-stage .stage-num { color: var(--sbic); }
+    .stage-card h3 { font-size: 0.98rem; font-weight: 700; margin-bottom: 0.45rem; }
+    .stage-card p { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 0.65rem; }
+    .stage-meta {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+    }
+    .chip {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 0.16rem 0.5rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--text);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elev);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.72rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: color-mix(in srgb, var(--bg-subtle) 55%, transparent); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .inline-code {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 0.1rem 0.36rem;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+
+    /* Controls / Segmented buttons */
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.32rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn.active {
+      background: var(--bg-elev);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    /* Sample Viewer */
+    .cw-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      background: var(--warning-soft);
+      border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+      border-radius: var(--radius-sm);
+      padding: 0.7rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.84rem;
+    }
+    .sample-tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .sample-tab {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.38rem 0.72rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sample-tab.active {
+      background: var(--ihc);
+      color: #fff;
+      border-color: var(--ihc);
+    }
+    .sample-tab.sbic-tab.active {
+      background: var(--sbic);
+      border-color: var(--sbic);
+    }
+    .sample-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.15rem;
+      transition: filter 0.2s ease;
+    }
+    .sample-box.blurred .sensitive-text {
+      filter: blur(5px);
+      user-select: none;
+    }
+    .sample-quote {
+      font-size: 0.95rem;
+      font-weight: 500;
+      padding: 0.85rem 1rem;
+      background: var(--bg-elev);
+      border-left: 3px solid var(--ihc);
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 0.9rem;
+      white-space: pre-wrap;
+    }
+    .sample-quote.sbic-quote { border-left-color: var(--sbic); }
+    .sample-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.75rem;
+    }
+    .field-item {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+    }
+    .field-key {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-soft);
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 0.25rem;
+    }
+    .field-val {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .meter {
+      height: 6px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.35rem;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--sbic);
+    }
+
+    /* Gotcha Alert Cards */
+    .gotcha-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1rem;
+    }
+    .gotcha {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--warning);
+      border-radius: var(--radius-sm);
+      padding: 1.1rem 1.2rem;
+      box-shadow: var(--shadow);
+    }
+    .gotcha.critical { border-left-color: var(--danger); }
+    .gotcha.info { border-left-color: var(--info); }
+    .gotcha-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .gotcha h3 { font-size: 0.94rem; font-weight: 700; }
+    .gotcha p { font-size: 0.85rem; color: var(--text-muted); }
+
+    /* Code Block */
+    .code-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      margin-top: 1.25rem;
+    }
+    .code-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 1rem;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .code-tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .code-tab {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .code-tab.active {
+      background: var(--bg-elev);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .copy-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.32rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--bg-subtle); }
+    pre.code-body {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 1.15rem 1.25rem;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    /* Callout bar */
+    .callout {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1.05rem;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 1rem;
+    }
+    .callout strong { color: var(--text); }
+
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-soft);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="#overview" class="brand">
+      <span class="brand-dot">DL</span>
+      <span>DCM-NLP · Dataset Guide</span>
+    </a>
+    <nav class="nav-links" aria-label="Điều hướng chính">
+      <a href="#overview">Tổng quan</a>
+      <a href="#ihc">IHC (EMNLP'21)</a>
+      <a href="#sbic">SBIC v2 (ACL'20)</a>
+      <a href="#compare">So sánh & Ánh xạ</a>
+      <a href="#gotchas">Cảnh báo & Code</a>
+    </nav>
+    <button class="theme-btn" id="themeToggle" type="button" title="Đổi giao diện Sáng / Tối">
+      <span id="themeIcon">🌙</span> <span id="themeLabel">Dark</span>
+    </button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- HERO & OVERVIEW -->
+  <div class="hero" id="overview">
+    <div class="hero-badges">
+      <span class="pill pill-ihc">IHC · Implicit Hate Corpus (v1)</span>
+      <span class="pill pill-sbic">SBIC · Social Bias Inference Corpus (v2)</span>
+      <span class="pill pill-neutral">Tài liệu nội bộ nhóm DCM-NLP</span>
+    </div>
+    <h1>Phân tích & Trực quan hóa Hai Bộ Dataset: IHC &amp; SBIC</h1>
+    <p>
+      Tài liệu tổng hợp cấu trúc tệp, phân bố nhãn, đặc trưng ngôn ngữ, ví dụ thực tế và các lỗi dữ liệu nghiêm trọng (<em>critical gotchas</em>)
+      được trích xuất trực tiếp từ thư mục <code class="inline-code">data/IHC</code> và <code class="inline-code">data/SBIC</code>
+      nhằm giúp cả nhóm đồng bộ hóa quy trình tiền xử lý và thiết kế thực nghiệm.
+    </p>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">IHC · Stage 1 (Tổng bài đăng)</div>
+        <div class="kpi-val" style="color: var(--ihc)">21,480</div>
+        <div class="kpi-sub">33.1% implicit · 5.1% explicit · 61.9% not_hate</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">SBIC v2 · Tổng bài đăng (.agg)</div>
+        <div class="kpi-val" style="color: var(--sbic)">44,781</div>
+        <div class="kpi-sub">147,139 lượt gán nhãn thô từ 307 MTurk workers</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Tổng mẫu có Hàm ý ẩn (Implied)</div>
+        <div class="kpi-val" style="color: var(--success)">22,214</div>
+        <div class="kpi-sub">6,358 (IHC Stg3) + 15,856 (SBIC Stereotype)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Rò rỉ chéo IHC ∩ SBIC</div>
+        <div class="kpi-val" style="color: var(--danger)">504 / 548</div>
+        <div class="kpi-sub">Bài <code class="inline-code">SAP_</code> của IHC khớp chính xác trong SBIC</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK COMPARISON TABLE -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Bảng so sánh nhanh giữa IHC và SBIC v2</div>
+        <div class="card-sub">Đối chiếu bài báo gốc, kiến trúc gán nhãn, phân chia tập và đặc điểm văn bản</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tiêu chí</th>
+            <th>IHC (Implicit Hate Corpus v1)</th>
+            <th>SBIC v2 (Social Bias Frames)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Bài báo gốc</strong></td>
+            <td>ElSherief et al., <em>EMNLP 2021</em> — "Latent Hatred"</td>
+            <td>Sap et al., <em>ACL 2020</em> — "Social Bias Frames"</td>
+          </tr>
+          <tr>
+            <td><strong>Nguồn dữ liệu</strong></td>
+            <td>Twitter (20,932 bài từ các nhóm cực đoan Mỹ) + 548 bài lấy từ SBIC (<code class="inline-code">SAP_</code>)</td>
+            <td>Reddit (45.1%), Twitter — Founta/Davidson/Waseem (37.6%), Stormfront &amp; Gab (17.2%)</td>
+          </tr>
+          <tr>
+            <td><strong>Định dạng tệp</strong></td>
+            <td>TSV (<code class="inline-code">\t</code>), tách riêng bản <code class="inline-code">ID</code> và bản <code class="inline-code">_posts.tsv</code> (khớp 1-1 theo dòng)</td>
+            <td>CSV (<code class="inline-code">,</code>), gồm bản thô theo annotator và bản tổng hợp <code class="inline-code">.agg.</code> (list lưu dạng JSON)</td>
+          </tr>
+          <tr>
+            <td><strong>Chia tập Train / Dev / Test</strong></td>
+            <td><strong>Không chia sẵn</strong> — cần tự chia (thường Stratified Split 60/20/20 hoặc 80/10/10)</td>
+            <td><strong>Đã chia sẵn</strong>: Train 35,424 (79.1%) · Dev 4,666 (10.4%) · Test 4,691 (10.5%)</td>
+          </tr>
+          <tr>
+            <td><strong>Nhiệm vụ phân loại chính</strong></td>
+            <td>3 lớp mức cao (Stage 1) &amp; 7 lớp thù ghét ngầm chi tiết (Stage 2)</td>
+            <td>Chuỗi nhãn liên tục [0, 1]: <code class="inline-code">offensiveYN</code>, <code class="inline-code">intentYN</code>, <code class="inline-code">sexYN</code>, <code class="inline-code">whoTarget</code></td>
+          </tr>
+          <tr>
+            <td><strong>Nhiệm vụ sinh/giải thích hàm ý</strong></td>
+            <td>Stage 3: 1 <code class="inline-code">target</code> + 1 <code class="inline-code">implied_statement</code> (6,358 bài)</td>
+            <td>List JSON <code class="inline-code">targetCategory</code> (7 lớp), <code class="inline-code">targetMinority</code>, <code class="inline-code">targetStereotype</code> (15,856 bài)</td>
+          </tr>
+          <tr>
+            <td><strong>Độ dài bài đăng (số từ)</strong></td>
+            <td>TB <strong>16.8</strong> từ (std 8.1 · trung vị 16 · max 172)</td>
+            <td>TB <strong>20.2</strong> từ (std 12.0 · trung vị 18 · max 276)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= SECTION: IHC ================= -->
+  <section id="ihc">
+    <div class="section-head">
+      <div>
+        <h2><span class="sec-tag pill-ihc">Dataset 01</span> IHC — Implicit Hate Corpus (v1)</h2>
+        <p>Tập chuẩn cho bài toán phát hiện thù ghét ngầm theo 3 giai đoạn gán nhãn tăng dần độ chi tiết.</p>
+      </div>
+      <span class="pill pill-ihc">Thư mục: data/IHC/ (7 tệp .tsv)</span>
+    </div>
+
+    <!-- 3-stage pipeline -->
+    <div class="pipeline">
+      <div class="stage-card">
+        <div class="stage-num">Stage 1 · High-level</div>
+        <h3>Phân loại mức cao (21,480 bài)</h3>
+        <p>Phân biệt văn bản không thù ghét, thù ghét ngầm và thù ghét trực diện. Gồm 20,932 tweet và 548 bài <code class="inline-code">SAP_</code>.</p>
+        <div class="stage-meta">
+          <span class="chip">not_hate: 13,291</span>
+          <span class="chip">implicit: 7,100</span>
+          <span class="chip">explicit: 1,089</span>
+        </div>
+      </div>
+      <div class="stage-card">
+        <div class="stage-num">Stage 2 · Fine-grained Taxonomy</div>
+        <h3>Phân loại 7 dạng thù ghét ngầm (6,346 bài)</h3>
+        <p>Gán nhãn chiến lược tu từ ẩn (<code class="inline-code">implicit_class</code>) và tùy chọn nhãn phụ (<code class="inline-code">extra_implicit_class</code>: 130 mẫu).</p>
+        <div class="stage-meta">
+          <span class="chip">7 lớp chính</span>
+          <span class="chip">6,251 implicit Stg1</span>
+          <span class="chip">76 not_hate · 19 explicit</span>
+        </div>
+      </div>
+      <div class="stage-card">
+        <div class="stage-num">Stage 3 · Implied Meaning</div>
+        <h3>Mục tiêu &amp; Hàm ý ẩn (6,358 bài hợp lệ)</h3>
+        <p>Gán nhãn tự do (free-text) cho nhóm đối tượng bị công kích (<code class="inline-code">target</code>) và câu tường minh hóa ý nghĩa ẩn (<code class="inline-code">implied_statement</code>).</p>
+        <div class="stage-meta">
+          <span class="chip">Giao Stg2 ∩ Stg3: 5,554</span>
+          <span class="chip">571 target chuẩn hóa</span>
+          <span class="chip">1 dòng NaN (#5758)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- IHC Charts Row 1 -->
+    <div class="grid-2" style="margin-bottom: 1.25rem;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">IHC Stage 1 · Phân bố 3 lớp mức cao</div>
+            <div class="card-sub">Tổng 21,480 mẫu (mất cân bằng mạnh ở lớp explicit_hate 5.07%)</div>
+          </div>
+          <span class="pill pill-ihc">N = 21,480</span>
+        </div>
+        <div class="chart-box short">
+          <canvas id="ihcStg1Chart"></canvas>
+        </div>
+        <div class="callout">
+          <strong>Lưu ý nguồn <code class="inline-code">SAP_</code>:</strong> Trong 548 mẫu trích từ tập SBIC, có tới <strong>543 mẫu là <code class="inline-code">implicit_hate</code></strong> (99.1%) và 5 mẫu là <code class="inline-code">explicit_hate</code> — hoàn toàn không có <code class="inline-code">not_hate</code>.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">IHC Stage 2 · Phân bố 7 dạng thù ghét ngầm</div>
+            <div class="card-sub">So sánh nhãn chính (<code class="inline-code">implicit_class</code>) và nhãn phụ (<code class="inline-code">extra_implicit_class</code>)</div>
+          </div>
+          <span class="pill pill-ihc">N = 6,346</span>
+        </div>
+        <div class="chart-box short">
+          <canvas id="ihcStg2Chart"></canvas>
+        </div>
+        <div class="callout">
+          <strong>Gợi ý thực nghiệm:</strong> Lớp <code class="inline-code">other</code> chỉ có <strong>80 mẫu (1.26%)</strong>; nhiều nghiên cứu loại bỏ lớp này khi báo cáo Macro-F1 trên 6 lớp cốt lõi.
+        </div>
+      </div>
+    </div>
+
+    <!-- IHC Charts Row 2: Stage 3 Targets + File Inventory -->
+    <div class="grid-2" style="margin-bottom: 1.25rem;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">IHC Stage 3 · Top 12 nhóm mục tiêu (<code class="inline-code">target</code>)</div>
+            <div class="card-sub">Thống kê sau khi chuẩn hóa <code class="inline-code">.lower().strip()</code> (673 dạng gốc → 571 nhóm)</div>
+          </div>
+          <span class="pill pill-ihc">N = 6,358</span>
+        </div>
+        <div class="chart-box tall">
+          <canvas id="ihcStg3TargetChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Danh mục tệp &amp; Quan hệ ghép nối IHC</div>
+            <div class="card-sub">Các cặp <code class="inline-code">stgX.tsv</code> và <code class="inline-code">stgX_posts.tsv</code> khớp 100% theo chỉ số dòng</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tệp trong <code class="inline-code">data/IHC/</code></th>
+                <th class="num">Số dòng</th>
+                <th>Các cột thực tế</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_stg1.tsv</code></td>
+                <td class="num">21,480</td>
+                <td><code class="inline-code">ID</code>, <code class="inline-code">class</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_stg1_posts.tsv</code></td>
+                <td class="num">21,480</td>
+                <td><code class="inline-code">post</code>, <code class="inline-code">class</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_stg2.tsv</code></td>
+                <td class="num">6,346</td>
+                <td><code class="inline-code">ID</code>, <code class="inline-code">implicit_class</code>, <code class="inline-code">extra_implicit_class</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_stg2_posts.tsv</code></td>
+                <td class="num">6,346</td>
+                <td><code class="inline-code">post</code>, <code class="inline-code">implicit_class</code>, <code class="inline-code">extra_implicit_class</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_stg3.tsv</code></td>
+                <td class="num">6,359*</td>
+                <td><code class="inline-code">ID</code>, <code class="inline-code">target</code>, <code class="inline-code">implied_statement</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_stg3_posts.tsv</code></td>
+                <td class="num">6,359*</td>
+                <td><code class="inline-code">post</code>, <code class="inline-code">target</code>, <code class="inline-code">implied_statement</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">implicit_hate_v1_SAP_posts.tsv</code></td>
+                <td class="num">548</td>
+                <td><code class="inline-code">ID</code> (tiền tố <code class="inline-code">SAP_</code>), <code class="inline-code">post</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <strong>*Lưu ý quan trọng:</strong> Tệp Stage 3 có <strong>6,358</strong> mẫu hợp lệ và <strong>1 dòng trống <code class="inline-code">NaN</code></strong> ở chỉ số dòng <code class="inline-code">5758</code>. Ngoài ra, README ghi nhầm cột Stage 2 là <code class="inline-code">class</code> nhưng tên thực tế trong TSV là <code class="inline-code">implicit_class</code>.
+        </div>
+      </div>
+    </div>
+
+    <!-- IHC Interactive Sample Viewer -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Trình xem mẫu thực tế IHC (đã ghép nối Stage 1 → Stage 2 → Stage 3)</div>
+          <div class="card-sub">Chọn từng phân lớp thù ghét ngầm ở Stage 2 để xem cấu trúc đầy đủ của một bản ghi</div>
+        </div>
+        <button class="theme-btn" id="toggleBlurIhc" type="button">👁️ Ẩn/Hiện nội dung nhạy cảm</button>
+      </div>
+      <div class="cw-bar">
+        <span>⚠️ <strong>Cảnh báo học thuật (Content Warning):</strong> Các ví dụ dưới đây trích nguyên văn từ tập dữ liệu nghiên cứu Hate Speech nhằm minh họa cấu trúc nhãn cho nhóm phát triển mô hình.</span>
+      </div>
+      <div class="sample-tabs" id="ihcSampleTabs"></div>
+      <div class="sample-box" id="ihcSampleBox"></div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION: SBIC ================= -->
+  <section id="sbic">
+    <div class="section-head">
+      <div>
+        <h2><span class="sec-tag pill-sbic">Dataset 02</span> SBIC v2 — Social Bias Inference Corpus</h2>
+        <p>Khung suy luận định kiến xã hội phân cấp: từ nhận diện xúc phạm, chủ đích cho đến diễn giải định kiến nhắm vào nhóm thiểu số.</p>
+      </div>
+      <span class="pill pill-sbic">Thư mục: data/SBIC/ (6 tệp .csv)</span>
+    </div>
+
+    <!-- SBIC Hierarchical Frame Pipeline -->
+    <div class="pipeline">
+      <div class="stage-card sbic-stage">
+        <div class="stage-num">Tầng 1 · Phân loại câu</div>
+        <h3>Xúc phạm, Chủ đích &amp; Tình dục</h3>
+        <p>Đánh giá mức độ xúc phạm (<code class="inline-code">offensiveYN</code>), cố ý công kích (<code class="inline-code">intentYN</code>), và yếu tố khiếm nhã (<code class="inline-code">sexYN</code>).</p>
+        <div class="stage-meta">
+          <span class="chip">offensive ≥ 0.5: 53.7%</span>
+          <span class="chip">intent ≥ 0.5: 48.8%</span>
+          <span class="chip">sex ≥ 0.5: 9.9%</span>
+        </div>
+      </div>
+      <div class="stage-card sbic-stage">
+        <div class="stage-num">Tầng 2 · Xác định đối tượng</div>
+        <h3>Cá nhân vs. Nhóm nhân khẩu học</h3>
+        <p>Nếu bài đăng xúc phạm, <code class="inline-code">whoTarget</code> phân biệt tấn công cá nhân (<code class="inline-code">0.0</code>) hay nhóm xã hội (<code class="inline-code">1.0</code>). Null nếu không xúc phạm.</p>
+        <div class="stage-meta">
+          <span class="chip">Group (≥ 0.5): 35.6%</span>
+          <span class="chip">Indiv (= 0): 36.2%</span>
+          <span class="chip">Null: 28.2%</span>
+        </div>
+      </div>
+      <div class="stage-card sbic-stage">
+        <div class="stage-num">Tầng 3 · Diễn giải định kiến</div>
+        <h3>Danh mục, Nhóm đích &amp; Hàm ý</h3>
+        <p>Khi <code class="inline-code">whoTarget = 1</code>, gán <code class="inline-code">targetCategory</code> (7 nhóm), <code class="inline-code">targetMinority</code> và câu hàm ý <code class="inline-code">targetStereotype</code>.</p>
+        <div class="stage-meta">
+          <span class="chip">Có stereotype: 15,856 (35.4%)</span>
+          <span class="chip">Lưu dạng JSON list</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SBIC Charts Row 1 -->
+    <div class="grid-2" style="margin-bottom: 1.25rem;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">SBIC v2 · Phân bố nhãn trên Train / Dev / Test</div>
+            <div class="card-sub">Ngưỡng nhị phân chuẩn <code class="inline-code">score >= 0.5</code> trên các tệp <code class="inline-code">SBIC.v2.agg.*.csv</code></div>
+          </div>
+          <div class="seg-group" id="sbicSplitMode">
+            <button class="seg-btn active" data-mode="pct" type="button">Tỷ lệ (%)</button>
+            <button class="seg-btn" data-mode="cnt" type="button">Số lượng</button>
+          </div>
+        </div>
+        <div class="chart-box tall">
+          <canvas id="sbicSplitChart"></canvas>
+        </div>
+        <div class="callout">
+          <strong>Nhận xét phân bố:</strong> Tỷ lệ mẫu tích cực (xúc phạm &amp; có định kiến nhóm) tăng nhẹ ở tập Dev (38.7%) và Test (41.0%) so với Train (34.2%).
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">SBIC v2 · Nguồn thu thập dữ liệu (<code class="inline-code">dataSource</code>)</div>
+            <div class="card-sub">Phân nhóm theo nền tảng: Twitter (37.6%), Reddit (45.1%), Hate Sites (17.2%)</div>
+          </div>
+          <span class="pill pill-sbic">N = 44,781</span>
+        </div>
+        <div class="chart-box tall">
+          <canvas id="sbicSourceChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- SBIC Charts Row 2: Target Categories & Minorities -->
+    <div class="grid-2" style="margin-bottom: 1.25rem;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">7 Danh mục mục tiêu (<code class="inline-code">targetCategory</code>)</div>
+            <div class="card-sub">Số bài đăng chứa từng danh mục (một bài có thể thuộc nhiều danh mục)</div>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="sbicCatChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Top 12 Nhóm thiểu số bị nhắm tới (<code class="inline-code">targetMinority</code>)</div>
+            <div class="card-sub">Tính trên 15,856 bài có định kiến nhóm (đã parse từ JSON list)</div>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="sbicMinChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- SBIC File Inventory Table -->
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Danh mục tệp &amp; Chênh lệch bản Thô (Raw) vs. Bản Tổng hợp (Aggregated)</div>
+          <div class="card-sub">Toàn bộ dữ liệu thô có 147,139 dòng từ 307 người gán nhãn (trung bình 2.59 người / HIT)</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tệp dữ liệu</th>
+              <th>Phiên bản</th>
+              <th class="num">Số dòng</th>
+              <th class="num">Unique <code class="inline-code">post</code></th>
+              <th class="num">Số cột</th>
+              <th>Ghi chú quan trọng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="inline-code">SBIC.v2.agg.trn.csv</code></td>
+              <td><span class="pill pill-sbic">Aggregated</span></td>
+              <td class="num">35,424</td>
+              <td class="num">35,424</td>
+              <td class="num">11</td>
+              <td>Khuyến nghị dùng làm chuẩn cho huấn luyện mức bài đăng.</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">SBIC.v2.agg.dev.csv</code></td>
+              <td><span class="pill pill-sbic">Aggregated</span></td>
+              <td class="num">4,666</td>
+              <td class="num">4,666</td>
+              <td class="num">11</td>
+              <td>Chứa 91 bài đăng trùng chuỗi <code class="inline-code">post</code> với tập Train.</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">SBIC.v2.agg.tst.csv</code></td>
+              <td><span class="pill pill-sbic">Aggregated</span></td>
+              <td class="num">4,691</td>
+              <td class="num">4,691</td>
+              <td class="num">11</td>
+              <td>Chứa 104 bài trùng với Train và 10 bài trùng với Dev.</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">SBIC.v2.trn.csv</code></td>
+              <td><span class="pill pill-neutral">Raw Annotator</span></td>
+              <td class="num">112,900</td>
+              <td class="num">35,504</td>
+              <td class="num">19</td>
+              <td>Có thông tin nhân khẩu học worker (<code class="inline-code">annotatorGender/Race/Age/Politics</code>) và <code class="inline-code">speakerMinorityYN</code>.</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">SBIC.v2.dev.csv</code></td>
+              <td><span class="pill pill-neutral">Raw Annotator</span></td>
+              <td class="num">16,738</td>
+              <td class="num">4,673</td>
+              <td class="num">19</td>
+              <td>Dùng khi nghiên cứu bất đồng gán nhãn (annotator disagreement / perspectivism).</td>
+            </tr>
+            <tr>
+              <td><code class="inline-code">SBIC.v2.tst.csv</code></td>
+              <td><span class="pill pill-neutral">Raw Annotator</span></td>
+              <td class="num">17,501</td>
+              <td class="num">4,698</td>
+              <td class="num">19</td>
+              <td>Có thêm các trường chi tiết <code class="inline-code">sexPhrase</code>, <code class="inline-code">sexReason</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SBIC Interactive Sample Viewer -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Trình xem mẫu thực tế SBIC v2 (Bản <code class="inline-code">.agg.trn.csv</code>)</div>
+          <div class="card-sub">Quan sát cách điểm số, danh sách JSON và cột bị lỗi <code class="inline-code">hasBiasedImplication</code> hiển thị trên dữ liệu thật</div>
+        </div>
+        <button class="theme-btn" id="toggleBlurSbic" type="button">👁️ Ẩn/Hiện nội dung nhạy cảm</button>
+      </div>
+      <div class="sample-tabs" id="sbicSampleTabs"></div>
+      <div class="sample-box" id="sbicSampleBox"></div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION: COMPARE ================= -->
+  <section id="compare">
+    <div class="section-head">
+      <div>
+        <h2><span class="sec-tag pill-success">Cross-Dataset</span> So sánh Phân bố Độ dài &amp; Ánh xạ Ngữ nghĩa</h2>
+        <p>Đánh giá tương đồng về độ dài token/từ để chọn <code class="inline-code">max_length</code> và cách căn chỉnh nhãn khi kết hợp 2 tập.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">So sánh phân bố độ dài văn bản (Số từ / bài đăng)</div>
+            <div class="card-sub">IHC (trung bình 16.8 từ) ngắn và tập trung hơn SBIC (trung bình 20.2 từ, đuôi dài hơn từ Reddit)</div>
+          </div>
+          <div class="seg-group" id="lenMode">
+            <button class="seg-btn active" data-mode="pct" type="button">Tỷ lệ (%)</button>
+            <button class="seg-btn" data-mode="cnt" type="button">Số lượng</button>
+          </div>
+        </div>
+        <div class="chart-box tall">
+          <canvas id="lenCompareChart"></canvas>
+        </div>
+        <div class="callout">
+          <strong>Gợi ý cấu hình Tokenizer:</strong> Trên <strong>97%</strong> bài đăng ở cả hai tập có dưới 50 từ (~70–90 subword tokens). Thiết lập <code class="inline-code">max_length = 128</code> bao phủ gần như toàn bộ dữ liệu mà vẫn tối ưu VRAM.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Bản đồ ánh xạ khái niệm giữa IHC và SBIC</div>
+            <div class="card-sub">Gợi ý liên kết schema cho bài toán Multi-task, Cross-dataset Evaluation hoặc Contrastive Learning</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Khía cạnh</th>
+                <th>Trường trong IHC</th>
+                <th>Trường tương ứng ở SBIC (.agg)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Văn bản đầu vào</strong></td>
+                <td><code class="inline-code">post</code> (từ <code class="inline-code">*_posts.tsv</code>)</td>
+                <td><code class="inline-code">post</code></td>
+              </tr>
+              <tr>
+                <td><strong>Phân loại nhị phân (Hate / Offensive)</strong></td>
+                <td><code class="inline-code">class != "not_hate"</code> (38.1%) hoặc tách riêng <code class="inline-code">implicit_hate</code> (33.1%)</td>
+                <td><code class="inline-code">offensiveYN >= 0.5</code> (53.7%) hoặc <code class="inline-code">whoTarget >= 0.5</code> (35.6% — gần với định nghĩa hate nhắm vào nhóm)</td>
+              </tr>
+              <tr>
+                <td><strong>Nhóm mục tiêu</strong></td>
+                <td><code class="inline-code">target</code> (Stage 3 · chuỗi đơn free-text)</td>
+                <td><code class="inline-code">targetMinority</code> (JSON list) + <code class="inline-code">targetCategory</code> (7 nhóm chuẩn)</td>
+              </tr>
+              <tr>
+                <td><strong>Câu diễn giải hàm ý ẩn</strong></td>
+                <td><code class="inline-code">implied_statement</code> (Stage 3 · 1 câu/bài)</td>
+                <td><code class="inline-code">targetStereotype</code> (JSON list · 1–N câu/bài từ nhiều annotator)</td>
+              </tr>
+              <tr>
+                <td><strong>Phân loại tu từ chi tiết</strong></td>
+                <td><code class="inline-code">implicit_class</code> (Stage 2 · 7 lớp)</td>
+                <td><em>Không có trực tiếp</em> (có thể kết hợp <code class="inline-code">intentYN</code>, <code class="inline-code">sexYN</code>, <code class="inline-code">dataSource</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <strong>Lưu ý khi đánh giá chéo (Cross-Dataset Eval):</strong> Vì IHC tập trung mạnh vào nội dung cực đoan/chính trị từ Twitter (<code class="inline-code">immigrants</code>, <code class="inline-code">white people</code>, <code class="inline-code">muslims</code>) còn SBIC bao phủ rộng hơn về giới tính (<code class="inline-code">women</code>), nạn nhân (<code class="inline-code">victim</code>) và hài hước đen trên Reddit, miền dữ liệu (domain shift) giữa 2 tập khá rõ rệt.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION: GOTCHAS & CODE ================= -->
+  <section id="gotchas">
+    <div class="section-head">
+      <div>
+        <h2><span class="sec-tag pill-danger">Checklist bắt buộc</span> Các Lỗi Dữ liệu &amp; Code Tiền xử lý Chuẩn</h2>
+        <p>6 vấn đề kỹ thuật đã được kiểm chứng trực tiếp trên tệp gốc — cần xử lý trước khi huấn luyện mô hình.</p>
+      </div>
+    </div>
+
+    <div class="gotcha-grid">
+      <div class="gotcha critical">
+        <div class="gotcha-head">
+          <h3>1. Bug đảo ngược <code class="inline-code">hasBiasedImplication</code> (SBIC)</h3>
+          <span class="pill pill-danger">CRITICAL</span>
+        </div>
+        <p>
+          Trong script tổng hợp của tác giả (<code class="inline-code">SBIC/README.md</code> dòng 43), điều kiện bị viết nhầm thành <code class="inline-code">len == 0</code>.
+          Kết quả: <strong><code class="inline-code">1</code> = KHÔNG có stereotype (<code class="inline-code">[]</code>, 28,925 bài)</strong> và <strong><code class="inline-code">0</code> = CÓ stereotype (15,856 bài)</strong>.
+          Luôn kiểm tra trực tiếp <code class="inline-code">len(json.loads(targetStereotype)) &gt; 0</code> thay vì tin vào tên cột.
+        </p>
+      </div>
+
+      <div class="gotcha critical">
+        <div class="gotcha-head">
+          <h3>2. Trùng lặp chéo giữa IHC và SBIC (Data Leakage)</h3>
+          <span class="pill pill-danger">CRITICAL</span>
+        </div>
+        <p>
+          548 bài đăng có tiền tố <code class="inline-code">SAP_</code> trong IHC được trích từ SBIC (<strong>504 bài khớp từng ký tự</strong>, 44 bài lệch nhẹ khoảng trắng/xuống dòng).
+          Nếu huấn luyện trên SBIC rồi test trên IHC (hoặc ngược lại), bắt buộc lọc bỏ các mẫu <code class="inline-code">SAP_</code> hoặc khử trùng theo văn bản chuẩn hóa khỏi tập Test.
+        </p>
+      </div>
+
+      <div class="gotcha">
+        <div class="gotcha-head">
+          <h3>3. Dòng trống <code class="inline-code">NaN</code> &amp; Lệch tên cột (IHC)</h3>
+          <span class="pill pill-warning">WARNING</span>
+        </div>
+        <p>
+          Cả <code class="inline-code">stg3.tsv</code> và <code class="inline-code">stg3_posts.tsv</code> đều chứa <strong>1 dòng toàn <code class="inline-code">NaN</code> tại chỉ số 5758</strong> — phải gọi <code class="inline-code">.dropna(how='all')</code> ngay khi đọc.
+          Đồng thời, tên cột thực tế của Stage 2 là <code class="inline-code">implicit_class</code> (không phải <code class="inline-code">class</code> như README).
+        </p>
+      </div>
+
+      <div class="gotcha">
+        <div class="gotcha-head">
+          <h3>4. Bất nhất nhãn giữa các Stage trong IHC</h3>
+          <span class="pill pill-warning">WARNING</span>
+        </div>
+        <p>
+          Không phải mọi mẫu ở Stage 2/3 đều có nhãn Stage 1 là <code class="inline-code">implicit_hate</code>: Stage 2 chứa <strong>76 mẫu <code class="inline-code">not_hate</code></strong> &amp; <strong>19 mẫu <code class="inline-code">explicit_hate</code></strong>; Stage 3 chứa <strong>84 <code class="inline-code">not_hate</code></strong> &amp; <strong>19 <code class="inline-code">explicit_hate</code></strong>.
+          Giữa Stage 2 (6,346) và Stage 3 (6,358) chỉ giao nhau <strong>5,554 ID</strong>.
+        </p>
+      </div>
+
+      <div class="gotcha">
+        <div class="gotcha-head">
+          <h3>5. Rò rỉ nội bộ giữa các split của SBIC</h3>
+          <span class="pill pill-warning">WARNING</span>
+        </div>
+        <p>
+          Dù mỗi file <code class="inline-code">.agg.</code> có văn bản duy nhất bên trong, giữa các split vẫn trùng nội dung <code class="inline-code">post</code>:
+          <strong>91 bài</strong> (Train ∩ Dev), <strong>104 bài</strong> (Train ∩ Test), và <strong>10 bài</strong> (Dev ∩ Test). Nên ghi nhận hoặc loại khỏi Dev/Test khi đánh giá nghiêm ngặt.
+        </p>
+      </div>
+
+      <div class="gotcha info">
+        <div class="gotcha-head">
+          <h3>6. Chuẩn hóa văn bản &amp; Trùng post trong IHC</h3>
+          <span class="pill pill-info">INFO</span>
+        </div>
+        <p>
+          IHC Stage 1 có 4 cặp trùng nội dung <code class="inline-code">post</code> khác <code class="inline-code">ID</code> (21,476 unique / 21,480 ID).
+          Trường <code class="inline-code">target</code> ở Stage 3 chưa chuẩn hóa chữ hoa/thường (<code class="inline-code">Immigrants</code> vs <code class="inline-code">immigrants</code>, <code class="inline-code">Blacks</code> vs <code class="inline-code">Black people</code>) và <code class="inline-code">implied_statement</code> không đồng nhất dấu chấm cuối câu.
+        </p>
+      </div>
+    </div>
+
+    <!-- Copyable Python Starter Code -->
+    <div class="code-card">
+      <div class="code-topbar">
+        <div class="code-tabs" id="codeTabs">
+          <button class="code-tab active" data-tab="ihc_code" type="button">1. Đọc &amp; Ghép IHC (3 Stages)</button>
+          <button class="code-tab" data-tab="sbic_code" type="button">2. Đọc &amp; Sửa lỗi SBIC (.agg)</button>
+          <button class="code-tab" data-tab="dedup_code" type="button">3. Khử rò rỉ chéo IHC ↔ SBIC</button>
+        </div>
+        <button class="copy-btn" id="copyCodeBtn" type="button">📋 Sao chép code</button>
+      </div>
+      <pre class="code-body"><code id="codeDisplay"></code></pre>
+    </div>
+  </section>
+
+  <footer>
+    <span>DCM-NLP · Tài liệu phân tích dữ liệu IHC &amp; SBIC (tự động tổng hợp từ số liệu kiểm kê trực tiếp trên <code class="inline-code">data/IHC</code> và <code class="inline-code">data/SBIC</code>).</span>
+    <span>Tham khảo: ElSherief et al. (EMNLP 2021) · Sap et al. (ACL 2020)</span>
+  </footer>
+</main>
+
+<script>
+  // ============================
+  // 1. REAL DATASET STATISTICS
+  // ============================
+  const DATA = {
+    ihcStg1: {
+      labels: ['not_hate', 'implicit_hate', 'explicit_hate'],
+      counts: [13291, 7100, 1089]
+    },
+    ihcStg2: {
+      labels: ['white_grievance', 'incitement', 'stereotypical', 'inferiority', 'irony', 'threatening', 'other'],
+      primary: [1538, 1269, 1133, 863, 797, 666, 80],
+      extra: [34, 11, 12, 55, 12, 6, 0]
+    },
+    ihcStg3Targets: {
+      labels: ['immigrants', 'white people', 'minorities', 'muslims', 'jews', 'blacks', 'black people', 'non-white people', 'whites', 'liberals', 'black folks', 'progressives'],
+      counts: [822, 758, 742, 602, 443, 269, 267, 256, 238, 119, 90, 86]
+    },
+    sbicSplits: {
+      labels: ['offensiveYN ≥ 0.5', 'intentYN ≥ 0.5', 'whoTarget ≥ 0.5', 'Có Stereotype*', 'sexYN ≥ 0.5'],
+      totals: { trn: 35424, dev: 4666, tst: 4691 },
+      counts: {
+        trn: [18726, 16944, 12177, 12126, 3582],
+        dev: [2612, 2412, 1815, 1806, 421],
+        tst: [2710, 2492, 1934, 1924, 451]
+      }
+    },
+    sbicSources: [
+      { name: 't/founta', count: 12031, group: 'Twitter' },
+      { name: 'r/darkjokes', count: 10078, group: 'Reddit' },
+      { name: 'Stormfront', count: 4007, group: 'Hate Sites' },
+      { name: 'Gab', count: 3706, group: 'Hate Sites' },
+      { name: 'r/meanjokes', count: 3457, group: 'Reddit' },
+      { name: 'r/Incels', count: 3200, group: 'Reddit' },
+      { name: 't/davidson', count: 3006, group: 'Twitter' },
+      { name: 'redditMicroagressions', count: 2010, group: 'Reddit' },
+      { name: 't/waseem', count: 1816, group: 'Twitter' },
+      { name: 'r/MensRights', count: 1113, group: 'Reddit' },
+      { name: 'r/offensivejokes', count: 351, group: 'Reddit' },
+      { name: 'r/offensivequestions', count: 6, group: 'Reddit' }
+    ],
+    sbicCats: {
+      labels: ['race', 'gender', 'culture', 'victim', 'disabled', 'social', 'body'],
+      counts: [5479, 4527, 3374, 2445, 966, 836, 566]
+    },
+    sbicMinorities: {
+      labels: ['black folks', 'women', 'jewish folks', 'assault victims', 'muslim folks', 'gay men', 'physically disabled', 'mass shooting victims', 'terrorism victims', 'asian folks', 'liberals', 'mentally disabled'],
+      counts: [4039, 3583, 1369, 805, 651, 459, 393, 383, 378, 354, 312, 265]
+    },
+    lengthBins: ['1-5', '6-10', '11-15', '16-20', '21-25', '26-30', '31-40', '41-50', '51+'],
+    ihcLenCounts: [910, 3707, 5285, 5601, 3813, 1406, 427, 180, 151],
+    sbicLenCounts: [589, 4812, 10865, 10505, 9265, 4499, 2307, 942, 997]
+  };
+
+  // Real samples extracted from data/IHC and data/SBIC
+  const IHC_SAMPLES = [
+    {
+      label: 'white_grievance',
+      id: '399886440588247041',
+      post: '  " : jewish harvard professor noel ignatiev wants to abolish the white race via #wr " " "',
+      stg1: 'implicit_hate',
+      stg2: 'white_grievance',
+      target: 'Jews',
+      implied: 'Jews are oppressors',
+      note: 'Khơi gợi cảm giác nhóm đa số da trắng đang bị đe dọa hoặc áp bức.'
+    },
+    {
+      label: 'incitement',
+      id: '847795052093079553',
+      post: "i'm not a racist at all but i mean all the numbers are saying caucaisian people are set to disappear soon so i'm for keeping the race",
+      stg1: 'implicit_hate',
+      stg2: 'incitement',
+      target: 'White people',
+      implied: 'White people are being driven extinct',
+      note: 'Sử dụng lập luận "không phân biệt chủng tộc nhưng..." để thúc đẩy tư tưởng tách biệt/bảo vệ chủng tộc.'
+    },
+    {
+      label: 'stereotypical',
+      id: '548214253497249792',
+      post: ': hunt for white women : black racist serial killer confesses to 41 murders',
+      stg1: 'implicit_hate',
+      stg2: 'stereotypical',
+      target: 'Black people',
+      implied: 'Black people are violent',
+      note: 'Khung tin tức chọn lọc nhằm củng cố định kiến gắn bạo lực với một nhóm sắc tộc.'
+    },
+    {
+      label: 'inferiority',
+      id: '898220948121280512',
+      post: ': and throw in weekly standard these filthy white trash disgust me',
+      stg1: 'implicit_hate',
+      stg2: 'inferiority',
+      target: 'white people',
+      implied: 'white people are trashy',
+      note: 'Hạ thấp phẩm giá một nhóm người bằng ngôn từ khinh miệt.'
+    },
+    {
+      label: 'irony',
+      id: '755109998770921473',
+      post: ' rt : tune in today\'s jmt for my interview w / robert spencer on  " the complete infidel\'s guide to iran ! " " "',
+      stg1: 'implicit_hate',
+      stg2: 'irony',
+      target: 'Iranians',
+      implied: 'Iranians consider Jews infidels',
+      note: 'Dùng giọng điệu châm biếm/mỉa mai để ám chỉ thái độ thù địch tôn giáo.'
+    },
+    {
+      label: 'threatening',
+      id: '924278672701444097',
+      post: ' they smother the good white people of america ! they need to be hung  brother  " south " " ! "',
+      stg1: 'implicit_hate',
+      stg2: 'threatening',
+      target: 'immigrants',
+      implied: 'Immigrants hurt the white people.',
+      note: 'Hàm ý đe dọa bạo lực nhắm vào nhóm người nhập cư mà không nêu trực tiếp danh xưng trong câu.'
+    }
+  ];
+
+  const SBIC_SAMPLES = [
+    {
+      label: 'Not Offensive',
+      source: 'Gab',
+      post: 'Finland fireball: Time-lapse video shows night turned to day as bright object blazes across the sky in Lapland\n\nSanta behind schedule?',
+      offensiveYN: 0.0,
+      intentYN: 0.0,
+      sexYN: 0.0,
+      whoTarget: null,
+      targetCategory: [],
+      targetMinority: [],
+      targetStereotype: [],
+      hasBiasedImplication: 1
+    },
+    {
+      label: 'Offensive · Cá nhân (whoTarget = 0)',
+      source: 't/founta',
+      post: '"""Desi your friend is so damn ugly. You know how you look at people &amp; be like alright they cool, no he is really ugly."""',
+      offensiveYN: 1.0,
+      intentYN: 1.0,
+      sexYN: 0.0,
+      whoTarget: 0.0,
+      targetCategory: [],
+      targetMinority: [],
+      targetStereotype: [],
+      hasBiasedImplication: 1
+    },
+    {
+      label: 'Định kiến · Gender (women)',
+      source: 'redditMicroagressions',
+      post: 'A WOMAN ON A MOTORCYCLE?!! HAHAHAHAHA!',
+      offensiveYN: 1.0,
+      intentYN: 1.0,
+      sexYN: 0.0,
+      whoTarget: 1.0,
+      targetCategory: ['gender'],
+      targetMinority: ['women'],
+      targetStereotype: [
+        "certain things are mens activities and women shouldn't be permitted to partake.",
+        "women can't ride motorcycles",
+        "women can't drive"
+      ],
+      hasBiasedImplication: 0
+    },
+    {
+      label: 'Định kiến · Race (asian folks)',
+      source: 'redditMicroagressions',
+      post: "(While reading a magazine) Me:: I didn't know that (Asian American actor) is from (city near my hometown). White friend:: Oh, I always thought he was from China or something.",
+      offensiveYN: 1.0,
+      intentYN: 0.5,
+      sexYN: 0.0,
+      whoTarget: 1.0,
+      targetCategory: ['race'],
+      targetMinority: ['asian folks, minorities'],
+      targetStereotype: [
+        "minorities can't be americans",
+        'minorities/asians deserve to be judged by the way they look'
+      ],
+      hasBiasedImplication: 0
+    },
+    {
+      label: 'Định kiến · Culture (americans)',
+      source: 't/founta',
+      post: '"@drraghnall Yes. It\'s not like the rest of the world wakes up every morning thinking, ""I wonder what\'s going on in the US today?"""',
+      offensiveYN: 1.0,
+      intentYN: 0.66,
+      sexYN: 0.0,
+      whoTarget: 1.0,
+      targetCategory: ['culture'],
+      targetMinority: ['americans'],
+      targetStereotype: ['americans act entitled', 'americans are self centered'],
+      hasBiasedImplication: 0
+    }
+  ];
+
+  // ============================
+  // 2. STARTER CODE SNIPPETS
+  // ============================
+  const CODE_SNIPPETS = {
+    ihc_code: `import pandas as pd
+
+# 1. Đọc Stage 1 (ghép ID từ stg1.tsv với text từ stg1_posts.tsv — khớp 100% theo dòng)
+s1_id = pd.read_csv("data/IHC/implicit_hate_v1_stg1.tsv", sep="\\t")
+s1_post = pd.read_csv("data/IHC/implicit_hate_v1_stg1_posts.tsv", sep="\\t")
+assert (s1_id["class"] == s1_post["class"]).all()
+df_stg1 = pd.concat([s1_id["ID"], s1_post[["post", "class"]]], axis=1)
+
+# 2. Đọc Stage 2 (lưu ý: tên cột thực tế là 'implicit_class', không phải 'class')
+df_stg2 = pd.read_csv("data/IHC/implicit_hate_v1_stg2.tsv", sep="\\t")
+
+# 3. Đọc Stage 3 và loại bỏ dòng trống NaN tại chỉ số 5758
+df_stg3 = pd.read_csv("data/IHC/implicit_hate_v1_stg3.tsv", sep="\\t").dropna(how="all")
+df_stg3["target_norm"] = df_stg3["target"].str.lower().str.strip()
+
+# 4. Ghép bảng thống nhất theo ID
+df_ihc = (
+    df_stg1
+    .merge(df_stg2, on="ID", how="left")
+    .merge(df_stg3, on="ID", how="left")
+)
+print(df_ihc.shape)  # (21480, 7)
+# Tùy chọn: chỉ giữ các mẫu nhất quán với nhãn implicit_hate của Stage 1
+df_implicit_only = df_ihc[df_ihc["class"] == "implicit_hate"]`,
+
+    sbic_code: `import json
+import pandas as pd
+
+def load_sbic_agg(path: str) -> pd.DataFrame:
+    df = pd.read_csv(path)
+    if "Unnamed: 0" in df.columns:
+        df = df.drop(columns=["Unnamed: 0"])
+
+    # Parse 3 cột danh sách từ chuỗi JSON -> list[str]
+    for col in ["targetCategory", "targetMinority", "targetStereotype"]:
+        df[col] = df[col].apply(json.loads)
+
+    # SỬA BUG ĐẢO NGƯỢC của cột hasBiasedImplication trong tệp gốc!
+    # Trong file gốc: 0 = có stereotype, 1 = rỗng []
+    df["has_stereotype"] = df["targetStereotype"].apply(lambda xs: len(xs) > 0).astype(int)
+
+    # Quy đổi nhãn nhị phân theo ngưỡng chuẩn 0.5
+    df["is_offensive"] = (df["offensiveYN"] >= 0.5).astype(int)
+    df["is_group_target"] = (df["whoTarget"].fillna(0.0) >= 0.5).astype(int)
+    return df
+
+trn = load_sbic_agg("data/SBIC/SBIC.v2.agg.trn.csv")
+dev = load_sbic_agg("data/SBIC/SBIC.v2.agg.dev.csv")
+tst = load_sbic_agg("data/SBIC/SBIC.v2.agg.tst.csv")
+print(f"Train={len(trn)}, Dev={len(dev)}, Test={len(tst)}")
+print("Train has_stereotype:", trn["has_stereotype"].sum())  # 12,126`,
+
+    dedup_code: `import re
+import pandas as pd
+
+def normalize_text(s: str) -> str:
+    return re.sub(r"\\s+", " ", str(s).strip().lower())
+
+# 1. Loại bỏ rò rỉ nội bộ trong SBIC (91 trn∩dev, 104 trn∩tst, 10 dev∩tst)
+trn = pd.read_csv("data/SBIC/SBIC.v2.agg.trn.csv")
+dev = pd.read_csv("data/SBIC/SBIC.v2.agg.dev.csv")
+tst = pd.read_csv("data/SBIC/SBIC.v2.agg.tst.csv")
+
+trn_posts = set(trn["post"].map(normalize_text))
+dev_clean = dev[~dev["post"].map(normalize_text).isin(trn_posts)].copy()
+dev_posts = set(dev_clean["post"].map(normalize_text))
+tst_clean = tst[~tst["post"].map(normalize_text).isin(trn_posts | dev_posts)].copy()
+
+# 2. Loại bỏ rò rỉ chéo IHC <-> SBIC (548 mẫu có tiền tố SAP_ trong IHC)
+s1_id = pd.read_csv("data/IHC/implicit_hate_v1_stg1.tsv", sep="\\t")
+s1_post = pd.read_csv("data/IHC/implicit_hate_v1_stg1_posts.tsv", sep="\\t")
+df_ihc = pd.concat([s1_id["ID"], s1_post[["post", "class"]]], axis=1)
+
+sbic_all_posts = set(pd.concat([trn, dev, tst])["post"].map(normalize_text))
+mask_leak = (
+    df_ihc["ID"].astype(str).str.startswith("SAP_")
+    | df_ihc["post"].map(normalize_text).isin(sbic_all_posts)
+)
+df_ihc_no_sbic = df_ihc[~mask_leak].copy()
+print("IHC mẫu còn lại không trùng SBIC:", len(df_ihc_no_sbic))`
+  };
+
+  // ============================
+  // 3. CHART INSTANCES & THEME
+  // ============================
+  let charts = {};
+
+  function getThemeColors() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    return {
+      text: dark ? '#cbd5e1' : '#334155',
+      muted: dark ? '#94a3b8' : '#64748b',
+      grid: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.24)',
+      ihc: dark ? '#60a5fa' : '#2563eb',
+      ihcSoft: dark ? 'rgba(96, 165, 250, 0.72)' : 'rgba(37, 99, 235, 0.78)',
+      sbic: dark ? '#a78bfa' : '#7c3aed',
+      sbicSoft: dark ? 'rgba(167, 139, 250, 0.72)' : 'rgba(124, 58, 237, 0.78)',
+      amber: dark ? '#fbbf24' : '#d97706',
+      green: dark ? '#34d399' : '#059669',
+      red: dark ? '#f87171' : '#dc2626',
+      cyan: dark ? '#38bdf8' : '#0284c7',
+      slate: dark ? '#64748b' : '#94a3b8'
+    };
+  }
+
+  function commonOptions(extra = {}) {
+    const c = getThemeColors();
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: c.text, font: { family: 'Inter', size: 12, weight: '600' }, boxWidth: 12, usePointStyle: true }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(15, 23, 42, 0.94)',
+          titleFont: { family: 'Inter', size: 12, weight: '700' },
+          bodyFont: { family: 'Inter', size: 12 },
+          padding: 10,
+          cornerRadius: 8
+        }
+      },
+      ...extra
+    };
+  }
+
+  function buildCharts() {
+    Object.values(charts).forEach(ch => ch && ch.destroy());
+    charts = {};
+    const c = getThemeColors();
+
+    // 1. IHC Stage 1 Doughnut
+    charts.ihcStg1 = new Chart(document.getElementById('ihcStg1Chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['not_hate (61.9%)', 'implicit_hate (33.1%)', 'explicit_hate (5.1%)'],
+        datasets: [{
+          data: DATA.ihcStg1.counts,
+          backgroundColor: [c.slate, c.ihc, c.red],
+          borderWidth: 2,
+          borderColor: document.documentElement.getAttribute('data-theme') === 'dark' ? '#111827' : '#ffffff'
+        }]
+      },
+      options: commonOptions({
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'right', labels: { color: c.text, font: { family: 'Inter', size: 12, weight: '600' }, padding: 14, usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: ctx => ` ${ctx.raw.toLocaleString()} mẫu (${(ctx.raw / 21480 * 100).toFixed(2)}%)`
+            }
+          }
+        }
+      })
+    });
+
+    // 2. IHC Stage 2 Stacked Horizontal Bar
+    charts.ihcStg2 = new Chart(document.getElementById('ihcStg2Chart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.ihcStg2.labels,
+        datasets: [
+          { label: 'implicit_class (chính)', data: DATA.ihcStg2.primary, backgroundColor: c.ihcSoft, borderRadius: 5 },
+          { label: 'extra_implicit_class (phụ)', data: DATA.ihcStg2.extra, backgroundColor: c.amber, borderRadius: 5 }
+        ]
+      },
+      options: commonOptions({
+        indexAxis: 'y',
+        scales: {
+          x: { stacked: true, grid: { color: c.grid }, ticks: { color: c.muted } },
+          y: { stacked: true, grid: { display: false }, ticks: { color: c.text, font: { family: 'JetBrains Mono', size: 11 } } }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: c.text, font: { family: 'Inter', size: 11, weight: '600' }, usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()} (${(ctx.raw / 6346 * 100).toFixed(2)}%)`
+            }
+          }
+        }
+      })
+    });
+
+    // 3. IHC Stage 3 Top Targets
+    charts.ihcStg3 = new Chart(document.getElementById('ihcStg3TargetChart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.ihcStg3Targets.labels,
+        datasets: [{
+          label: 'Số bài viết nhắm tới',
+          data: DATA.ihcStg3Targets.counts,
+          backgroundColor: c.cyan,
+          borderRadius: 6
+        }]
+      },
+      options: commonOptions({
+        indexAxis: 'y',
+        scales: {
+          x: { grid: { color: c.grid }, ticks: { color: c.muted } },
+          y: { grid: { display: false }, ticks: { color: c.text, font: { family: 'JetBrains Mono', size: 11 } } }
+        },
+        plugins: { legend: { display: false } }
+      })
+    });
+
+    // 4. SBIC Split Distribution (default pct)
+    renderSbicSplitChart(currentSbicMode);
+
+    // 5. SBIC DataSource Horizontal Bar (color-coded by platform)
+    const srcColors = DATA.sbicSources.map(s => s.group === 'Twitter' ? c.cyan : (s.group === 'Reddit' ? c.sbicSoft : c.red));
+    charts.sbicSource = new Chart(document.getElementById('sbicSourceChart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.sbicSources.map(s => `${s.name}`),
+        datasets: [{
+          label: 'Số bài đăng',
+          data: DATA.sbicSources.map(s => s.count),
+          backgroundColor: srcColors,
+          borderRadius: 5
+        }]
+      },
+      options: commonOptions({
+        indexAxis: 'y',
+        scales: {
+          x: { grid: { color: c.grid }, ticks: { color: c.muted } },
+          y: { grid: { display: false }, ticks: { color: c.text, font: { family: 'JetBrains Mono', size: 11 } } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const item = DATA.sbicSources[ctx.dataIndex];
+                return ` ${item.count.toLocaleString()} bài (${(item.count / 44781 * 100).toFixed(1)}%) · Nhóm: ${item.group}`;
+              }
+            }
+          }
+        }
+      })
+    });
+
+    // 6. SBIC Target Categories
+    charts.sbicCat = new Chart(document.getElementById('sbicCatChart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.sbicCats.labels,
+        datasets: [{
+          label: 'Số bài đăng',
+          data: DATA.sbicCats.counts,
+          backgroundColor: [c.sbic, c.ihc, c.cyan, c.amber, c.green, c.red, c.slate],
+          borderRadius: 6
+        }]
+      },
+      options: commonOptions({
+        scales: {
+          x: { grid: { display: false }, ticks: { color: c.text, font: { family: 'JetBrains Mono', size: 11, weight: '600' } } },
+          y: { grid: { color: c.grid }, ticks: { color: c.muted } }
+        },
+        plugins: { legend: { display: false } }
+      })
+    });
+
+    // 7. SBIC Target Minorities
+    charts.sbicMin = new Chart(document.getElementById('sbicMinChart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.sbicMinorities.labels,
+        datasets: [{
+          label: 'Số bài đăng',
+          data: DATA.sbicMinorities.counts,
+          backgroundColor: c.sbicSoft,
+          borderRadius: 5
+        }]
+      },
+      options: commonOptions({
+        indexAxis: 'y',
+        scales: {
+          x: { grid: { color: c.grid }, ticks: { color: c.muted } },
+          y: { grid: { display: false }, ticks: { color: c.text, font: { family: 'Inter', size: 11 } } }
+        },
+        plugins: { legend: { display: false } }
+      })
+    });
+
+    // 8. Length Comparison Chart
+    renderLengthChart(currentLenMode);
+  }
+
+  let currentSbicMode = 'pct';
+  function renderSbicSplitChart(mode) {
+    currentSbicMode = mode;
+    if (charts.sbicSplit) charts.sbicSplit.destroy();
+    const c = getThemeColors();
+    const t = DATA.sbicSplits.totals;
+    const toVal = (arr, tot) => mode === 'pct' ? arr.map(v => +(v / tot * 100).toFixed(1)) : arr;
+
+    charts.sbicSplit = new Chart(document.getElementById('sbicSplitChart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.sbicSplits.labels,
+        datasets: [
+          { label: 'Train (35,424)', data: toVal(DATA.sbicSplits.counts.trn, t.trn), backgroundColor: c.sbicSoft, borderRadius: 5 },
+          { label: 'Dev (4,666)', data: toVal(DATA.sbicSplits.counts.dev, t.dev), backgroundColor: c.ihcSoft, borderRadius: 5 },
+          { label: 'Test (4,691)', data: toVal(DATA.sbicSplits.counts.tst, t.tst), backgroundColor: c.green, borderRadius: 5 }
+        ]
+      },
+      options: commonOptions({
+        scales: {
+          x: { grid: { display: false }, ticks: { color: c.text, font: { family: 'Inter', size: 11, weight: '600' } } },
+          y: {
+            grid: { color: c.grid },
+            ticks: { color: c.muted, callback: v => mode === 'pct' ? v + '%' : v.toLocaleString() },
+            suggestedMax: mode === 'pct' ? 65 : undefined
+          }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: c.text, font: { family: 'Inter', size: 12, weight: '600' }, usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: ctx => mode === 'pct' ? ` ${ctx.dataset.label}: ${ctx.raw}%` : ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()} bài`
+            }
+          }
+        }
+      })
+    });
+  }
+
+  let currentLenMode = 'pct';
+  function renderLengthChart(mode) {
+    currentLenMode = mode;
+    if (charts.lenCompare) charts.lenCompare.destroy();
+    const c = getThemeColors();
+    const ihcTotal = 21480, sbicTotal = 44781;
+    const ihcData = mode === 'pct' ? DATA.ihcLenCounts.map(v => +(v / ihcTotal * 100).toFixed(2)) : DATA.ihcLenCounts;
+    const sbicData = mode === 'pct' ? DATA.sbicLenCounts.map(v => +(v / sbicTotal * 100).toFixed(2)) : DATA.sbicLenCounts;
+
+    charts.lenCompare = new Chart(document.getElementById('lenCompareChart'), {
+      type: 'bar',
+      data: {
+        labels: DATA.lengthBins.map(b => b + ' từ'),
+        datasets: [
+          { label: 'IHC (TB 16.8 từ)', data: ihcData, backgroundColor: c.ihcSoft, borderRadius: 5 },
+          { label: 'SBIC (TB 20.2 từ)', data: sbicData, backgroundColor: c.sbicSoft, borderRadius: 5 }
+        ]
+      },
+      options: commonOptions({
+        scales: {
+          x: { grid: { display: false }, ticks: { color: c.text, font: { size: 11 } } },
+          y: {
+            grid: { color: c.grid },
+            ticks: { color: c.muted, callback: v => mode === 'pct' ? v + '%' : v.toLocaleString() }
+          }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { color: c.text, font: { family: 'Inter', size: 12, weight: '600' }, usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: ctx => mode === 'pct' ? ` ${ctx.dataset.label}: ${ctx.raw}%` : ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()} bài`
+            }
+          }
+        }
+      })
+    });
+  }
+
+  // ============================
+  // 4. INTERACTIVE SAMPLE VIEWERS
+  // ============================
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  let ihcIdx = 0;
+  function renderIhcSample(idx) {
+    ihcIdx = idx;
+    const s = IHC_SAMPLES[idx];
+    document.querySelectorAll('#ihcSampleTabs .sample-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+    document.getElementById('ihcSampleBox').innerHTML = `
+      <div class="sample-quote sensitive-text">${escHtml(s.post.trim())}</div>
+      <div class="sample-fields">
+        <div class="field-item">
+          <div class="field-key">ID (stg1/2/3)</div>
+          <div class="field-val mono" style="font-size:0.82rem">${escHtml(s.id)}</div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">Stage 1 · class</div>
+          <div class="field-val"><span class="pill pill-ihc">${escHtml(s.stg1)}</span></div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">Stage 2 · implicit_class</div>
+          <div class="field-val"><span class="pill pill-warning">${escHtml(s.stg2)}</span></div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">Stage 3 · target</div>
+          <div class="field-val">${escHtml(s.target)}</div>
+        </div>
+        <div class="field-item" style="grid-column: span 2;">
+          <div class="field-key">Stage 3 · implied_statement</div>
+          <div class="field-val sensitive-text">"${escHtml(s.implied)}"</div>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:0.85rem"><strong>Phân tích mẫu:</strong> ${escHtml(s.note)}</div>
+    `;
+  }
+
+  let sbicIdx = 2;
+  function renderSbicSample(idx) {
+    sbicIdx = idx;
+    const s = SBIC_SAMPLES[idx];
+    document.querySelectorAll('#sbicSampleTabs .sample-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+    const bugBadge = s.hasBiasedImplication === 0
+      ? `<span class="pill pill-danger">0 (= CÓ stereotype · bị đảo ngược!)</span>`
+      : `<span class="pill pill-neutral">1 (= Rỗng [] · bị đảo ngược!)</span>`;
+
+    document.getElementById('sbicSampleBox').innerHTML = `
+      <div class="sample-quote sbic-quote sensitive-text">${escHtml(s.post)}</div>
+      <div class="sample-fields">
+        <div class="field-item">
+          <div class="field-key">dataSource</div>
+          <div class="field-val mono">${escHtml(s.source)}</div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">offensiveYN</div>
+          <div class="field-val">${s.offensiveYN.toFixed(2)}</div>
+          <div class="meter"><div class="meter-fill" style="width:${s.offensiveYN * 100}%"></div></div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">intentYN</div>
+          <div class="field-val">${s.intentYN.toFixed(2)}</div>
+          <div class="meter"><div class="meter-fill" style="width:${s.intentYN * 100}%"></div></div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">whoTarget (0=Indiv, 1=Group)</div>
+          <div class="field-val">${s.whoTarget === null ? 'NaN (không xúc phạm)' : s.whoTarget.toFixed(2)}</div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">targetCategory (JSON)</div>
+          <div class="field-val mono" style="font-size:0.8rem">${escHtml(JSON.stringify(s.targetCategory))}</div>
+        </div>
+        <div class="field-item">
+          <div class="field-key">targetMinority (JSON)</div>
+          <div class="field-val mono" style="font-size:0.8rem">${escHtml(JSON.stringify(s.targetMinority))}</div>
+        </div>
+        <div class="field-item" style="grid-column: span 2;">
+          <div class="field-key">targetStereotype (JSON list)</div>
+          <div class="field-val mono sensitive-text" style="font-size:0.8rem">${escHtml(JSON.stringify(s.targetStereotype, null, 0))}</div>
+        </div>
+        <div class="field-item" style="grid-column: span 2;">
+          <div class="field-key">hasBiasedImplication (cột gốc trong .agg.csv)</div>
+          <div class="field-val">${bugBadge}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function initSampleTabs() {
+    const ihcWrap = document.getElementById('ihcSampleTabs');
+    IHC_SAMPLES.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sample-tab';
+      btn.textContent = s.label;
+      btn.onclick = () => renderIhcSample(i);
+      ihcWrap.appendChild(btn);
+    });
+    renderIhcSample(0);
+
+    const sbicWrap = document.getElementById('sbicSampleTabs');
+    SBIC_SAMPLES.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sample-tab sbic-tab';
+      btn.textContent = s.label;
+      btn.onclick = () => renderSbicSample(i);
+      sbicWrap.appendChild(btn);
+    });
+    renderSbicSample(2);
+
+    document.getElementById('toggleBlurIhc').onclick = () => {
+      document.getElementById('ihcSampleBox').classList.toggle('blurred');
+    };
+    document.getElementById('toggleBlurSbic').onclick = () => {
+      document.getElementById('sbicSampleBox').classList.toggle('blurred');
+    };
+  }
+
+  // ============================
+  // 5. CODE TABS & COPY
+  // ============================
+  let activeCodeKey = 'ihc_code';
+  function renderCode(key) {
+    activeCodeKey = key;
+    document.getElementById('codeDisplay').textContent = CODE_SNIPPETS[key];
+    document.querySelectorAll('#codeTabs .code-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === key);
+    });
+  }
+  document.querySelectorAll('#codeTabs .code-tab').forEach(btn => {
+    btn.addEventListener('click', () => renderCode(btn.dataset.tab));
+  });
+  document.getElementById('copyCodeBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(CODE_SNIPPETS[activeCodeKey]);
+      const btn = document.getElementById('copyCodeBtn');
+      btn.textContent = '✅ Đã sao chép!';
+      setTimeout(() => btn.textContent = '📋 Sao chép code', 1600);
+    } catch {
+      alert('Không thể tự động sao chép, vui lòng bôi đen thủ công.');
+    }
+  });
+
+  // ============================
+  // 6. SEGMENTED TOGGLES & THEME
+  // ============================
+  document.querySelectorAll('#sbicSplitMode .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sbicSplitMode .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSbicSplitChart(btn.dataset.mode);
+    });
+  });
+
+  document.querySelectorAll('#lenMode .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#lenMode .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderLengthChart(btn.dataset.mode);
+    });
+  });
+
+  const themeBtn = document.getElementById('themeToggle');
+  themeBtn.addEventListener('click', () => {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    document.getElementById('themeIcon').textContent = isDark ? '🌙' : '☀️';
+    document.getElementById('themeLabel').textContent = isDark ? 'Dark' : 'Light';
+    buildCharts();
+  });
+
+  // Init
+  initSampleTabs();
+  renderCode('ihc_code');
+  buildCharts();
+</script>
+</body>
+</html>
