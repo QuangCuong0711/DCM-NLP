@@ -131,7 +131,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     model_grp.add_argument(
         "--tune_metric",
         type=str,
-        default="auto",
+        default="binary_f1",
         choices=["auto", "macro_f1", "binary_f1", "accuracy"],
         help="Dev metric for hyper-parameter selection. 'auto' = binary_f1 for 2-class "
         "tasks (paper reports positive-class F1), macro_f1 otherwise",
@@ -142,14 +142,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     feat_grp.add_argument("--ngram_min", type=int, default=1, help="Minimum n-gram length")
     feat_grp.add_argument("--ngram_max", type=int, default=1, help="Maximum n-gram length")
     feat_grp.add_argument("--max_features", type=int, default=50000, help="Max vocabulary size for n-gram / TF-IDF")
-    feat_grp.add_argument("--min_df", type=int, default=2, help="Min document frequency for n-gram / TF-IDF")
+    feat_grp.add_argument("--min_df", type=int, default=1, help="Min document frequency for n-gram / TF-IDF")
     feat_grp.add_argument("--embed_dim", type=int, default=300, help="Embedding dimension for self-trained GloVe / Word2Vec")
     feat_grp.add_argument("--pooling", type=str, default="mean", choices=["mean", "tfidf"], help="Word-to-post pooling for GloVe / Word2Vec")
     feat_grp.add_argument("--glove_path", type=str, default="", help="Optional path to pre-trained GloVe (.txt/.gz/.zip)")
     feat_grp.add_argument("--w2v_path", type=str, default=None, help="Optional path to pre-trained Word2Vec (.txt/.bin)")
     feat_grp.add_argument("--w2v_arch", type=str, default="sgns", choices=["sgns", "cbow"], help="Word2Vec architecture when training on train.csv")
-    feat_grp.add_argument("--window_size", type=int, default=5, help="Context window size for GloVe / Word2Vec")
-    feat_grp.add_argument("--min_count", type=int, default=2, help="Min word frequency for GloVe / Word2Vec")
+    feat_grp.add_argument("--window_size", type=int, default=10, help="Context window size for GloVe / Word2Vec")
+    feat_grp.add_argument("--min_count", type=int, default=1, help="Min word frequency for GloVe / Word2Vec")
     feat_grp.add_argument("--embed_epochs", type=int, default=10, help="Training epochs for self-trained GloVe / Word2Vec")
     feat_grp.add_argument("--seed", type=int, default=42, help="Random seed")
 

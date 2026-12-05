@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import time
+import warnings
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 from scipy import sparse
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.naive_bayes import GaussianNB, MultinomialNB
@@ -28,6 +30,7 @@ class ClassifierResult:
     model: Any
     tuning_history: List[Dict[str, Any]] = field(default_factory=list)
     train_time_sec: float = 0.0
+    best_converged: bool = True
 
 
 def _score_predictions(
@@ -57,6 +60,7 @@ def _build_candidates(
     class_weight: Optional[str],
     seed: int,
     n_classes: int = 2,
+    svm_max_iter: int = 50000,
 ) -> tuple[str, List[tuple[Dict[str, Any], Any]]]:
     cw = None if class_weight in (None, "none", "") else class_weight
     balanced = cw == "balanced"
@@ -70,7 +74,7 @@ def _build_candidates(
             est = LinearSVC(
                 C=c,
                 dual="auto",
-                max_iter=5000,
+                max_iter=svm_max_iter,
                 class_weight=cw,
                 random_state=seed,
             )
@@ -132,6 +136,7 @@ def tune_and_train_classifier(
     tune_metric: str = "auto",
     pos_label_idx: Optional[int] = 1,
     seed: int = 42,
+    svm_max_iter: int = 50000,
 ) -> ClassifierResult:
     """Grid-search hyperparameters on dev split and return the best fitted classifier."""
     t0 = time.perf_counter()
@@ -153,24 +158,42 @@ def tune_and_train_classifier(
         class_weight=class_weight,
         seed=seed,
         n_classes=n_classes,
+        svm_max_iter=svm_max_iter,
     )
 
     best_score = -1.0
     best_model = None
     best_params: Dict[str, Any] = {}
+    best_converged = True
     history: List[Dict[str, Any]] = []
 
     for params, model in candidates:
-        model.fit(X_train, y_train)
+        # Record (instead of silently losing) ConvergenceWarning for each candidate.
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ConvergenceWarning)
+            model.fit(X_train, y_train)
+        converged = not any(issubclass(w.category, ConvergenceWarning) for w in caught)
         dev_pred = model.predict(X_dev)
         score = _score_predictions(
             y_dev, dev_pred, tune_metric=tune_metric, pos_label_idx=pos_label_idx
         )
-        history.append({"params": params, "dev_score": score})
+        history.append({"params": params, "dev_score": score, "converged": converged})
+        if not converged:
+            print(
+                f"  [WARN] {feature_method}/{variant} {params}: did NOT converge "
+                f"(dev {tune_metric}={score:.4f}); this score may be unreliable."
+            )
         if score > best_score:
             best_score = score
             best_model = model
             best_params = params
+            best_converged = converged
+
+    if not best_converged:
+        print(
+            f"  [WARN] {feature_method}/{variant}: the SELECTED model {best_params} did not "
+            f"converge. Increase svm_max_iter or scale/normalise the features."
+        )
 
     elapsed = time.perf_counter() - t0
     return ClassifierResult(
@@ -182,4 +205,5 @@ def tune_and_train_classifier(
         model=best_model,
         tuning_history=history,
         train_time_sec=elapsed,
+        best_converged=best_converged,
     )
