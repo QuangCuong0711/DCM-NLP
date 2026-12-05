@@ -112,39 +112,40 @@ def build_arg_parser() -> argparse.ArgumentParser:
     model_grp.add_argument(
         "--methods",
         nargs="+",
-        default=["ngram", "tfidf", "glove", "word2vec"],
+        default=["ngram", "tfidf", "glove"],
         help="Feature methods: ngram tfidf glove word2vec (alias: vec2vec) or 'all'",
     )
     model_grp.add_argument(
         "--classifiers",
         nargs="+",
-        default=["svm", "nb"],
+        default=["svm"],
         help="Classifiers: svm nb logreg or 'all'",
     )
     model_grp.add_argument(
         "--class_weight",
         type=str,
-        default="none",
+        default="balanced",
         choices=["none", "balanced"],
-        help="Class weighting for SVM / LogisticRegression",
+        help="Class weighting for SVM / LogisticRegression (NB: balanced = uniform prior)",
     )
     model_grp.add_argument(
         "--tune_metric",
         type=str,
-        default="macro_f1",
-        choices=["macro_f1", "binary_f1", "accuracy"],
-        help="Validation metric used to select best hyperparameters on dev.csv",
+        default="auto",
+        choices=["auto", "macro_f1", "binary_f1", "accuracy"],
+        help="Dev metric for hyper-parameter selection. 'auto' = binary_f1 for 2-class "
+        "tasks (paper reports positive-class F1), macro_f1 otherwise",
     )
 
     # Feature hyperparameters
     feat_grp = parser.add_argument_group("Feature Hyperparameters")
     feat_grp.add_argument("--ngram_min", type=int, default=1, help="Minimum n-gram length")
-    feat_grp.add_argument("--ngram_max", type=int, default=2, help="Maximum n-gram length")
+    feat_grp.add_argument("--ngram_max", type=int, default=1, help="Maximum n-gram length")
     feat_grp.add_argument("--max_features", type=int, default=50000, help="Max vocabulary size for n-gram / TF-IDF")
     feat_grp.add_argument("--min_df", type=int, default=2, help="Min document frequency for n-gram / TF-IDF")
-    feat_grp.add_argument("--embed_dim", type=int, default=200, help="Embedding dimension for self-trained GloVe / Word2Vec")
+    feat_grp.add_argument("--embed_dim", type=int, default=300, help="Embedding dimension for self-trained GloVe / Word2Vec")
     feat_grp.add_argument("--pooling", type=str, default="mean", choices=["mean", "tfidf"], help="Word-to-post pooling for GloVe / Word2Vec")
-    feat_grp.add_argument("--glove_path", type=str, default=None, help="Optional path to pre-trained GloVe (.txt/.gz/.zip)")
+    feat_grp.add_argument("--glove_path", type=str, default="", help="Optional path to pre-trained GloVe (.txt/.gz/.zip)")
     feat_grp.add_argument("--w2v_path", type=str, default=None, help="Optional path to pre-trained Word2Vec (.txt/.bin)")
     feat_grp.add_argument("--w2v_arch", type=str, default="sgns", choices=["sgns", "cbow"], help="Word2Vec architecture when training on train.csv")
     feat_grp.add_argument("--window_size", type=int, default=5, help="Context window size for GloVe / Word2Vec")
@@ -234,11 +235,27 @@ def main() -> None:
             embed_epochs=args.embed_epochs,
             seed=args.seed,
         )
-        extractor.fit(bundle.train_texts)
+        if method in ("glove", "word2vec"):
+            pretrained = args.glove_path if method == "glove" else args.w2v_path
+            if not pretrained:
+                print(
+                    f"  [WARN] {method}: no pre-trained file given -> embeddings are trained "
+                    f"from scratch on train.csv only. The paper uses PRE-TRAINED GloVe, so "
+                    f"results will be much lower. Use --glove_path / --w2v_path."
+                )
+            # dev/test words are only used to pick which pre-trained vectors to load
+            extractor.fit(
+                bundle.train_texts,
+                vocab_texts=list(bundle.dev_texts) + list(bundle.test_texts),
+            )
+        else:
+            extractor.fit(bundle.train_texts)
         X_train = extractor.transform(bundle.train_texts)
         X_dev = extractor.transform(bundle.dev_texts)
         X_test = extractor.transform(bundle.test_texts)
         feat_time = time.perf_counter() - t_feat0
+        if hasattr(extractor, "oov_rate_last"):
+            print(f"  [Features] OOV rate (test) = {extractor.oov_rate_last * 100:.1f}%")
         print(f"  [Features] shape={X_train.shape} | feat_time={feat_time:.2f}s")
 
         for clf_name in classifiers:
@@ -345,7 +362,10 @@ def main() -> None:
         json.dump(detailed_payload, f, indent=2, ensure_ascii=False)
 
     print("\n=== Summary Table (Test %) ===")
-    header = f"{'Method':<10} {'Estimator':<18} {'Acc':>7} {'Mac-P':>7} {'Mac-R':>7} {'Mac-F1':>7} {'Bin-F1':>7}"
+    header = (
+        f"{'Method':<10} {'Estimator':<18} {'Acc':>7} {'Mac-P':>7} {'Mac-R':>7} "
+        f"{'Mac-F1':>7} {'Bin-P':>7} {'Bin-R':>7} {'Bin-F1':>7}"
+    )
     print(header)
     print("-" * len(header))
     for row in summary_rows:
@@ -355,6 +375,8 @@ def main() -> None:
             f"{_format_pct(row['test_macro_p']):>7} "
             f"{_format_pct(row['test_macro_r']):>7} "
             f"{_format_pct(row['test_macro_f1']):>7} "
+            f"{_format_pct(row['test_binary_p']):>7} "
+            f"{_format_pct(row['test_binary_r']):>7} "
             f"{_format_pct(row['test_binary_f1']):>7}"
         )
     print(f"\n[Saved] {summary_path}")

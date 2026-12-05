@@ -56,8 +56,10 @@ def _build_candidates(
     is_non_negative: bool,
     class_weight: Optional[str],
     seed: int,
+    n_classes: int = 2,
 ) -> tuple[str, List[tuple[Dict[str, Any], Any]]]:
     cw = None if class_weight in (None, "none", "") else class_weight
+    balanced = cw == "balanced"
     clf_key = classifier_name.strip().lower()
 
     if clf_key == "svm":
@@ -82,19 +84,23 @@ def _build_candidates(
     if clf_key == "nb":
         if is_non_negative:
             alpha_grid = [0.01, 0.1, 0.5, 1.0, 2.0]
+            # "balanced" -> uniform class prior (NB has no class_weight argument)
             candidates = [
-                ({"alpha": a}, MultinomialNB(alpha=a)) for a in alpha_grid
+                ({"alpha": a}, MultinomialNB(alpha=a, fit_prior=not balanced))
+                for a in alpha_grid
             ]
             return "MultinomialNB", candidates
         # Dense word embeddings (GloVe / Word2Vec) contain negative values
         vs_grid = [1e-9, 1e-7, 1e-5, 1e-3, 1e-1]
+        priors = [1.0 / n_classes] * n_classes if balanced else None
         candidates = [
-            ({"var_smoothing": vs}, GaussianNB(var_smoothing=vs)) for vs in vs_grid
+            ({"var_smoothing": vs}, GaussianNB(var_smoothing=vs, priors=priors))
+            for vs in vs_grid
         ]
         return "GaussianNB", candidates
 
     if clf_key == "logreg":
-        c_grid = [0.1, 1.0, 10.0, 100.0]
+        c_grid = [0.1, 1.0, 10.0, 100.0, 1000.0]
         candidates = []
         for c in c_grid:
             est = LogisticRegression(
@@ -123,7 +129,7 @@ def tune_and_train_classifier(
     X_dev,
     y_dev: np.ndarray,
     class_weight: Optional[str] = None,
-    tune_metric: str = "macro_f1",
+    tune_metric: str = "auto",
     pos_label_idx: Optional[int] = 1,
     seed: int = 42,
 ) -> ClassifierResult:
@@ -131,6 +137,14 @@ def tune_and_train_classifier(
     t0 = time.perf_counter()
     is_sparse_input = sparse.issparse(X_train)
     is_non_neg = _is_non_negative_matrix(X_train)
+    n_classes = int(len(np.unique(y_train)))
+
+    # The paper reports P/R/F of the positive (implicit hate) class for the binary task,
+    # so for binary problems select hyper-parameters by that F1 instead of macro-F1.
+    if tune_metric == "auto":
+        tune_metric = (
+            "binary_f1" if (n_classes == 2 and pos_label_idx is not None) else "macro_f1"
+        )
 
     variant, candidates = _build_candidates(
         classifier_name=classifier_name,
@@ -138,6 +152,7 @@ def tune_and_train_classifier(
         is_non_negative=is_non_neg,
         class_weight=class_weight,
         seed=seed,
+        n_classes=n_classes,
     )
 
     best_score = -1.0

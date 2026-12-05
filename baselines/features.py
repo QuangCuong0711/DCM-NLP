@@ -308,13 +308,22 @@ class GloveFeatureExtractor(_BaseEmbeddingExtractor):
         self.x_max = x_max
         self.alpha = alpha
 
-    def fit(self, train_texts: Sequence[str]) -> "GloveFeatureExtractor":
+    def fit(
+        self,
+        train_texts: Sequence[str],
+        vocab_texts: Optional[Sequence[str]] = None,
+    ) -> "GloveFeatureExtractor":
+        """Fit on train. `vocab_texts` (dev/test) is only used to decide which words to
+        look up in a PRE-TRAINED embedding file (no labels, no leakage); self-trained
+        embeddings still use the train split only."""
         _set_seed(self.seed)
         tokenized_docs = [tokenize(t) for t in train_texts]
         self._fit_idf(tokenized_docs)
 
         if self.glove_path:
             vocab_words = {tok for doc in tokenized_docs for tok in doc}
+            if vocab_texts is not None:
+                vocab_words |= {tok for t in vocab_texts for tok in tokenize(t)}
             vectors, dim = _load_text_vectors(self.glove_path, target_vocab=vocab_words)
             self.word_vectors = vectors
             self.embed_dim = dim
@@ -615,13 +624,19 @@ class Word2VecFeatureExtractor(_BaseEmbeddingExtractor):
         with torch.no_grad():
             return in_emb.weight[:vocab_size].cpu().numpy().astype(np.float32)
 
-    def fit(self, train_texts: Sequence[str]) -> "Word2VecFeatureExtractor":
+    def fit(
+        self,
+        train_texts: Sequence[str],
+        vocab_texts: Optional[Sequence[str]] = None,
+    ) -> "Word2VecFeatureExtractor":
         _set_seed(self.seed)
         tokenized_docs = [tokenize(t) for t in train_texts]
         self._fit_idf(tokenized_docs)
 
         if self.w2v_path:
             vocab_words = {tok for doc in tokenized_docs for tok in doc}
+            if vocab_texts is not None:
+                vocab_words |= {tok for t in vocab_texts for tok in tokenize(t)}
             if Path(self.w2v_path).suffix.lower() == ".bin":
                 vectors, dim = _load_word2vec_binary(self.w2v_path, target_vocab=vocab_words)
             else:
