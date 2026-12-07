@@ -26,7 +26,11 @@ from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
                           get_linear_schedule_with_warmup)
 
 REPO = os.environ.get("REPO_DIR", ".")          # thư mục gốc repo DCM-NLP
-SPLIT_DIR = os.path.join(REPO, "data/implicit-hate")
+# IHC_MODE="hare" (mặc định): file chia của HARE, hate = implicit + explicit  -> bảng so sánh chung
+# IHC_MODE="pure": tập thuần, implicit vs not_hate (IHC_SPLIT=data/ihc_pure hoặc data/ihc_pure_811)
+IHC_MODE = os.environ.get("IHC_MODE", "hare")
+SPLIT_DIR = os.path.join(REPO, os.environ.get("IHC_SPLIT",
+                         "data/implicit-hate" if IHC_MODE == "hare" else "data/ihc_pure_811"))
 RESULTS_CSV = os.path.join(REPO, "results/toxigen_results.csv")
 PRED_DIR = os.path.join(REPO, "error_analysis/toxigen")
 TOXIGEN_CKPT = "tomh/toxigen_roberta"
@@ -54,20 +58,26 @@ def count_params(model):
 
 
 def load_ihc_pure(split):
-    """ihc_pure = file chia chung, bỏ explicit_hate. 1 = implicit_hate, 0 = not_hate."""
-    name = {"train": "IH_train.csv", "dev": "IH_val.csv", "test": "IH_test.csv"}[split]
-    df = pd.read_csv(os.path.join(SPLIT_DIR, name))
-    df = df[df["class"].isin(["implicit_hate", "not_hate"])].copy()
-    df["id"] = df["root id"].astype(str).str.strip()
+    """Trả về id, text, label (1 = hate), subtype (implicit_hate / explicit_hate / not_hate)."""
+    if IHC_MODE == "hare":
+        name = {"train": "IH_train.csv", "dev": "IH_val.csv", "test": "IH_test.csv"}[split]
+        df = pd.read_csv(os.path.join(SPLIT_DIR, name))
+        df["id"] = df["root id"].astype(str).str.strip()
+    else:
+        name = {"train": "train.tsv", "dev": "valid.tsv", "test": "test.tsv"}[split]
+        df = pd.read_csv(os.path.join(SPLIT_DIR, name), sep="\t")
+        df = df[df["class"].isin(["implicit_hate", "not_hate"])].copy()
+        df["id"] = df["ID"].astype(str).str.strip()
     df["text"] = df["post"].astype(str).str.strip()
-    df["label"] = (df["class"] == "implicit_hate").astype(int)
-    return df[["id", "text", "label"]].reset_index(drop=True)
+    df["subtype"] = df["class"]
+    df["label"] = (df["class"] != "not_hate").astype(int)
+    return df[["id", "text", "label", "subtype"]].reset_index(drop=True)
 
 
 def tune_threshold(y_true, prob):
-    """Dò ngưỡng trên dev để Macro-F1 cao nhất (giống AmpleHate / luật chung của nhóm)."""
+    """Dò ngưỡng trên dev để Macro-F1 cao nhất. Lưới giống hệt AmpleHate: 0.05 -> 0.95, bước 0.05."""
     best_t, best_f1 = 0.5, -1
-    for t in np.arange(0.05, 0.951, 0.01):
+    for t in np.linspace(0.05, 0.95, 19):
         f1 = f1_score(y_true, (prob >= t).astype(int), average="macro")
         if f1 > best_f1:
             best_t, best_f1 = float(t), f1
@@ -88,7 +98,7 @@ def compute_metrics(y_true, prob, thr):
 
 FIELDS = ["time", "run", "model", "seed", "toxigen_n", "train_sec", "infer_sec", "threshold",
           "dev_macro_f1", "test_macro_f1", "test_acc", "test_f1_hate", "test_auc",
-          "test_macro_f1_thr0.5", "n_params", "gpu"]
+          "test_macro_f1_thr0.5", "recall_implicit", "recall_explicit", "ihc_mode", "n_params", "gpu"]
 
 
 def append_result(row):
@@ -205,15 +215,18 @@ def eval_on_ihc(model, tok, run_name, extra, max_len=128):
     os.makedirs(PRED_DIR, exist_ok=True)
     out = test_df.copy()
     out["prob_hate"], out["pred"] = p_test, (p_test >= thr).astype(int)
-    out.to_csv(os.path.join(PRED_DIR, f"{run_name}_test_preds.csv"), index=False)
+    out.to_csv(os.path.join(PRED_DIR, f"{run_name}_{IHC_MODE}_test_preds.csv"), index=False)
 
     row = {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "run": run_name, **extra,
            "threshold": round(thr, 2),
            "dev_macro_f1": round(m_dev["macro_f1"], 4),
            "test_macro_f1": round(m_test["macro_f1"], 4), "test_acc": round(m_test["acc"], 4),
-           "test_f1_hate": round(m_test["f1_hate"], 4), "test_auc": round(m_test["auc"], 4),
+           "test_f1_hate": round(m_test["f1_hate"], 4), "test_auc": round(float(m_test["auc"]), 4),
            "test_macro_f1_thr0.5": round(m_test05["macro_f1"], 4),
-           "n_params": count_params(model), "gpu": gpu_name()}
+           "recall_implicit": round(float(out.loc[out.subtype == "implicit_hate", "pred"].mean()), 4),
+           "recall_explicit": (round(float(out.loc[out.subtype == "explicit_hate", "pred"].mean()), 4)
+                               if (out.subtype == "explicit_hate").any() else ""),
+           "ihc_mode": IHC_MODE, "n_params": count_params(model), "gpu": gpu_name()}
     append_result(row)
     return row
 
@@ -237,7 +250,7 @@ def cmd_humanval(a):
                        "toxigen_n": "", "train_sec": "", "infer_sec": round(secs, 1),
                        "threshold": 0.5, "dev_macro_f1": "",
                        "test_macro_f1": round(m["macro_f1"], 4), "test_acc": round(m["acc"], 4),
-                       "test_f1_hate": round(m["f1_hate"], 4), "test_auc": round(m["auc"], 4),
+                       "test_f1_hate": round(m["f1_hate"], 4), "test_auc": round(float(m["auc"]), 4),
                        "test_macro_f1_thr0.5": round(m["macro_f1"], 4),
                        "n_params": count_params(model), "gpu": gpu_name()})
     os.makedirs(PRED_DIR, exist_ok=True)

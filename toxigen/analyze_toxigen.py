@@ -33,11 +33,17 @@ p = binomtest(n01, n01 + n10, 0.5).pvalue if n01 + n10 else 1.0
 print(f"c sửa được {n01} câu, c làm hỏng {n10} câu, McNemar p = {p:.4f}"
       f" -> {'có' if p < 0.05 else 'KHÔNG'} khác biệt có ý nghĩa (alpha=0.05)\n")
 
+# 1b. Recall theo loại hate (tường minh / ngầm) và tỉ lệ báo nhầm chung
+if "subtype" in df:
+    t0 = df.groupby("subtype").agg(n=("id", "size"), dung_b=("ok_b", "mean"), dung_c=("ok_c", "mean"))
+    print("Tỉ lệ đoán đúng theo loại câu (với not_hate = 1 - tỉ lệ báo nhầm):")
+    print(t0.round(3), "\n")
+
 # 2. Recall theo kiểu hate ngầm và theo đối tượng
 s2 = pd.read_csv(os.path.join(REPO, "data/IHC/implicit_hate_v1_stg2.tsv"), sep="\t", dtype={"ID": str})
 s3 = pd.read_csv(os.path.join(REPO, "data/IHC/implicit_hate_v1_stg3.tsv"), sep="\t", dtype={"ID": str})
 s3 = s3.drop_duplicates("ID")
-hate = df[df.label == 1].merge(s2[["ID", "implicit_class"]], left_on="id", right_on="ID", how="left")
+hate = df[(df.label == 1) & (df.get("subtype", "implicit_hate") == "implicit_hate")].merge(s2[["ID", "implicit_class"]], left_on="id", right_on="ID", how="left")
 hate["implicit_class"] = hate["implicit_class"].fillna("(không có nhãn stg2)")
 t = hate.groupby("implicit_class").agg(n=("id", "size"), recall_b=("ok_b", "mean"), recall_c=("ok_c", "mean"))
 t["chênh"] = t.recall_c - t.recall_b
