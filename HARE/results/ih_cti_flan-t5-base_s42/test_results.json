@@ -1,0 +1,10 @@
+{
+    "epoch": 10.0,
+    "test_cls_acc": 0.7941176470588235,
+    "test_cls_f1": 0.7219118559900682,
+    "test_cls_pr": 0.749838813668601,
+    "test_cls_re": 0.6959904248952723,
+    "test_runtime": 41.7044,
+    "test_samples_per_second": 103.011,
+    "test_steps_per_second": 0.815
+}

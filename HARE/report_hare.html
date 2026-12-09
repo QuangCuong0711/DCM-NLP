@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DCM-NLP · Báo cáo reproduce HARE (Flan-T5-base, Implicit Hate)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f8fafc;--bg-elev:#fff;--bg-subtle:#f1f5f9;--border:#e2e8f0;--border-strong:#cbd5e1;
+  --text:#0f172a;--text-muted:#475569;--text-soft:#64748b;
+  --accent:#2563eb;--accent-soft:rgba(37,99,235,.08);
+  --good:#047857;--good-soft:rgba(4,120,87,.10);--warn:#b45309;--warn-soft:rgba(180,83,9,.10);--bad:#b91c1c;--bad-soft:rgba(185,28,28,.08);
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--ref:#94a3b8;--grid:rgba(148,163,184,.25);
+  --code-bg:#0f172a;--code-text:#e2e8f0;--radius:14px;--shadow:0 1px 3px rgba(15,23,42,.06),0 6px 18px rgba(15,23,42,.04);
+}
+[data-theme="dark"]{
+  --bg:#0b1120;--bg-elev:#111827;--bg-subtle:#1e293b;--border:#1f2937;--border-strong:#334155;
+  --text:#f1f5f9;--text-muted:#cbd5e1;--text-soft:#94a3b8;
+  --accent:#60a5fa;--accent-soft:rgba(96,165,250,.12);
+  --good:#34d399;--good-soft:rgba(52,211,153,.12);--warn:#fbbf24;--warn-soft:rgba(251,191,36,.12);--bad:#f87171;--bad-soft:rgba(248,113,113,.12);
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--ref:#64748b;--grid:rgba(148,163,184,.14);
+  --code-bg:#020617;--shadow:0 2px 10px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.65;-webkit-font-smoothing:antialiased;font-size:15.5px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em}
+code{background:var(--bg-subtle);padding:1px 6px;border-radius:5px}
+a{color:var(--accent)}
+.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.topbar-inner{max-width:1180px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:18px}
+.brand{font-weight:800;white-space:nowrap}
+.brand span{color:var(--accent)}
+.nav-links{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+.nav-links a{color:var(--text-muted);text-decoration:none;font-size:13.5px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.nav-links a:hover{background:var(--bg-subtle);color:var(--text)}
+.theme-btn{border:1px solid var(--border-strong);background:var(--bg-elev);color:var(--text);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 80px}
+.hero{padding:26px 0 8px}
+.hero .kicker{color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.hero h1{font-size:34px;line-height:1.2;margin:8px 0 10px;letter-spacing:-.02em}
+.hero p.lead{color:var(--text-muted);max-width:900px;font-size:16.5px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{font-size:12.5px;border:1px solid var(--border);background:var(--bg-elev);padding:4px 10px;border-radius:999px;color:var(--text-muted)}
+section{margin-top:44px;scroll-margin-top:70px}
+h2{font-size:24px;letter-spacing:-.01em;margin-bottom:6px}
+h2 .num{color:var(--accent);margin-right:8px}
+h3{font-size:17px;margin:22px 0 8px}
+p{margin:8px 0}
+.sub{color:var(--text-muted);margin-bottom:14px}
+ul,ol{margin:8px 0 8px 22px}
+li{margin:4px 0}
+.card{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:900px){.grid2,.grid4{grid-template-columns:1fr}}
+.kpi .label{font-size:12.5px;color:var(--text-soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.kpi .value{font-size:28px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .note{font-size:13px;color:var(--text-muted)}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+.callout.good{border-color:var(--good);background:var(--good-soft)}
+.callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+.callout strong{display:block;margin-bottom:2px}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--bg-elev);margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--bg-subtle);font-weight:600;font-size:13px;color:var(--text-muted);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.ref td{color:var(--text-soft);font-style:italic}
+tr.hl td{background:var(--accent-soft)}
+.pos{color:var(--good);font-weight:600}.neg{color:var(--bad);font-weight:600}.zero{color:var(--text-soft)}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text-muted);white-space:nowrap}
+.tag.ok{border-color:var(--good);color:var(--good)}.tag.no{border-color:var(--bad);color:var(--bad)}.tag.part{border-color:var(--warn);color:var(--warn)}
+.chart-box{position:relative;height:300px}
+.chart-title{font-weight:700;font-size:14.5px;margin-bottom:2px}
+.chart-sub{font-size:12.5px;color:var(--text-soft);margin-bottom:8px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--text-muted);margin:4px 0 8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+pre{background:var(--code-bg);color:var(--code-text);padding:14px 16px;border-radius:10px;overflow-x:auto;font-size:13px;line-height:1.55;margin:10px 0}
+.ex{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin:12px 0;background:var(--bg-elev)}
+.ex .post{font-family:"JetBrains Mono",monospace;font-size:13.5px;background:var(--bg-subtle);padding:8px 10px;border-radius:8px;margin:6px 0}
+.ex .rat{font-size:13.5px;color:var(--text-muted);border-left:3px solid var(--border-strong);padding-left:10px;margin-top:6px}
+.ex .hdr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
+.steps{counter-reset:s;list-style:none;margin-left:0}
+.steps li{counter-increment:s;position:relative;padding-left:34px;margin:10px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+footer{max-width:1180px;margin:0 auto;padding:24px;color:var(--text-soft);font-size:13px;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">DCM-NLP · <span>HARE</span></div>
+    <nav class="nav-links" aria-label="Mục lục">
+      <a href="#tomtat">Tóm tắt</a><a href="#paper">Paper</a><a href="#da-lam">Đã chạy và sửa gì</a>
+      <a href="#ket-qua">Kết quả và chênh lệch</a><a href="#bang-chung">Bảng chung</a><a href="#loi">Phân tích lỗi</a><a href="#ket-luan">Kết luận</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" type="button">◐ Giao diện</button>
+  </div>
+</header>
+
+<main>
+<div class="hero">
+  <div class="kicker">BTL NLP · Phát hiện hate speech trên mạng xã hội · TV4 – HARE</div>
+  <h1>Reproduce HARE (Findings of EMNLP 2023)</h1>
+  <p class="lead">HARE đại diện cho hướng <b>khai thác suy luận của LLM</b> trong ba hướng nhóm so sánh (cùng ToxiGen và AmpleHate). Báo cáo gồm: kết quả reproduce so với paper và lý do chênh lệch, số cho bảng so sánh chung, và phân tích lỗi.</p>
+  <div class="meta">
+    <span class="chip">Flan-T5-base · 248M tham số</span>
+    <span class="chip">IHC, split HARE 6:2:2, hate = implicit + explicit</span>
+    <span class="chip">Kaggle 2× T4 · fp32 · seed 42 · lr 5e-4</span>
+  </div>
+</div>
+
+<section id="tomtat">
+  <h2><span class="num">1</span>Tóm tắt</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Biến thể</th><th class="n">Epoch</th><th class="n">Paper Acc / F1</th><th class="n">Nhóm Acc / F1</th><th class="n">Macro-F1 (bảng chung)</th></tr></thead>
+    <tbody>
+      <tr><td>C (chỉ nhãn, = baseline 4)</td><td class="n">10</td><td class="n">78,03 / 72,17</td><td class="n"><b>79,75 / 72,12</b></td><td class="n">78,58</td></tr>
+      <tr><td>C+T+I (giải thích của người)</td><td class="n">10</td><td class="n">79,77 / 73,15</td><td class="n"><b>79,38 / 72,26</b></td><td class="n">77,88</td></tr>
+      <tr><td>Fr-HARE (GPT-3.5 tự do)</td><td class="n">2</td><td class="n">79,84 / 74,84</td><td class="n"><b>78,98 / 72,16</b></td><td class="n">77,65</td></tr>
+      <tr><td>Co-HARE (GPT-3.5 có dẫn hướng)</td><td class="n">2</td><td class="n">80,38 / 75,69</td><td class="n"><b>77,21 / 73,73</b></td><td class="n">77,85</td></tr>
+    </tbody></table></div>
+  <ul>
+    <li><b>C và C+T+I reproduce được</b>, chênh với paper không quá 1,7 điểm Acc và 0,9 điểm F1.</li>
+    <li><b>Fr-HARE và Co-HARE thấp hơn paper 2–3 điểm.</b> Lý do chính: chỉ chạy 2/10 epoch vì giới hạn GPU. Xu hướng chính vẫn đúng: Co-HARE có F1 lớp hate cao nhất.</li>
+    <li><b>Theo Macro-F1 của bảng chung</b>, 4 biến thể gần như ngang nhau (77,7–78,6). Co-HARE bắt hate tốt hơn hẳn nhưng bắt nhầm nhiều câu bình thường có nhắc tới một nhóm người.</li>
+  </ul>
+</section>
+
+<section id="paper">
+  <h2><span class="num">2</span>Paper gốc</h2>
+  <p><b>HARE: Explainable Hate Speech Detection with Step-by-Step Reasoning</b> (Yang và cộng sự, KAIST AI, Findings of EMNLP 2023). Code chính thức: <a href="https://github.com/joonkeekim/hare-hate-speech">joonkeekim/hare-hate-speech</a>.</p>
+  <p><b>Ý tưởng.</b> Chú thích của người trong các bộ dữ liệu hate speech (nhóm bị nhắm tới, ý ngụ ý) ngắn và thiếu các bước suy luận. HARE cho GPT-3.5 viết lời giải thích từng bước và chỉ giữ những lời giải thích dẫn tới nhãn đúng. Sau đó HARE dạy Flan-T5 vừa đoán nhãn vừa sinh lời giải thích.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Biến thể</th><th>Model học sinh ra</th><th class="n">Mẫu train (IHC)</th></tr></thead>
+    <tbody>
+      <tr><td>C</td><td>Chỉ nhãn <code>(A) Hate.</code> / <code>(B) Not hate.</code></td><td class="n">12.888</td></tr>
+      <tr><td>C+T+I</td><td>Nhãn + target và implied statement do người viết</td><td class="n">12.888</td></tr>
+      <tr><td>Fr-HARE</td><td>Nhãn + lời giải thích GPT-3.5 viết tự do</td><td class="n">103.104 (8 lời giải thích/câu)</td></tr>
+      <tr><td>Co-HARE</td><td>Nhãn + lời giải thích GPT-3.5 được dẫn hướng bằng target và implied statement</td><td class="n">103.104</td></tr>
+    </tbody></table></div>
+  <p><b>Thiết lập của paper.</b> Adafactor, batch 32, lr thuộc {5e-3, 5e-4, 5e-5}, không scheduler, 10 epoch. Dùng checkpoint có F1 cao nhất trên tập validation để chấm test (paper ghi: "utilize the checkpoint with the highest validation F1 score to evaluate on the test set"). IHC chia ngẫu nhiên 6:2:2. Độ đo: Accuracy và F1 lớp hate. 1× A6000.</p>
+</section>
+
+<section id="da-lam">
+  <h2><span class="num">3</span>Đã chạy gì và sửa gì</h2>
+  <p><b>Phạm vi.</b> Làm IHC với Flan-T5-base (bộ chính theo kế hoạch). Chạy C, C+T+I đủ 10 epoch; Fr-HARE, Co-HARE 2 epoch (10 epoch cần khoảng 15–17 giờ mỗi biến thể, vượt giới hạn 12 giờ/lượt của Kaggle). Chỉ dùng lr 5e-4 như script tác giả. Không làm SBIC, các model large và phần đánh giá lời giải thích bằng GPT-4 (cần API trả phí).</p>
+  <p><b>Dữ liệu.</b> Tải nguyên file Dropbox của tác giả: split IHC, rationale GPT-3.5 và file cho C+T+I. Split của tác giả <b>trùng 100%</b> với <code>data/implicit-hate/IH_*.csv</code> mà nhóm dùng cho bảng chung (đã so chỉ số dòng và nhãn), nên không cần chạy lại HARE trên split khác.</p>
+  <h3>Sửa trong code tác giả (ghi trong <code>HARE/CHANGES.md</code>, đánh dấu <code>[DCM-NLP]</code>)</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Vấn đề</th><th>Cách sửa</th></tr></thead>
+    <tbody>
+      <tr><td>Code gốc lỗi ngay khi chạy: gọi <code>data_args.entity</code> và <code>training_args.zero_shot_test</code> (không tồn tại); <code>compute_loss</code> không nhận tham số mới của transformers 4.46</td><td>Sửa tên field, bỏ wandb khi không dùng, thêm <code>**kwargs</code></td></tr>
+      <tr><td><code>generation_config.json</code> có <code>top_k</code> nhưng không có <code>do_sample</code> (thực chất là greedy); transformers mới báo lỗi</td><td>Bỏ <code>top_k</code>, giữ greedy như hành vi gốc</td></tr>
+      <tr><td><code>scripts/ih_baseline_cti.sh</code> trỏ <code>IH_train.csv</code>, thực chất chạy lại C</td><td>Cho C+T+I đọc đúng <code>IH_exp_cti.json</code></td></tr>
+      <tr><td><code>eval.py</code>: chỉ 1 câu không đọc được nhãn là F1 bị gán 0 (Co-HARE gặp 1/4.296 câu)</td><td>Chấm lại bằng script của nhóm (bên dưới)</td></tr>
+      <tr><td>Kaggle ngắt sau 12 giờ; Co-HARE hết bộ nhớ T4 với 8 câu/GPU</td><td>Thêm chạy tiếp từ checkpoint; Co-HARE dùng 4 câu/GPU × tích luỹ 4 (batch hiệu dụng vẫn 32)</td></tr>
+    </tbody></table></div>
+  <p><b>Nhóm tự viết</b> (thư mục <code>HARE/dcm/</code>): <code>run_hare.py</code> chạy từng thí nghiệm với đúng siêu tham số của tác giả và ghi thời gian, GPU; <code>hare_eval.py</code> chấm theo luật chung (Acc, Macro-P/R/F1, dò ngưỡng trên dev) và lưu dự đoán từng câu kèm lời giải thích. Toàn bộ chạy bằng <code>notebooks/hare_kaggle.ipynb</code>.</p>
+</section>
+
+<section id="ket-qua">
+  <h2><span class="num">4</span>Kết quả reproduce và giải thích chênh lệch</h2>
+  <p class="sub">Test IHC 4.296 câu. Cùng cách chấm như paper: checkpoint F1 val cao nhất, giải mã greedy, F1 của lớp hate.</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="chart-title">F1 lớp hate</div>
+      <div class="legend"><span><i style="background:var(--ref)"></i>Paper</span><span><i style="background:var(--s1)"></i>Nhóm</span></div>
+      <div class="chart-box" style="height:260px"><canvas id="chF1" aria-label="F1 paper và nhóm"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-title">Accuracy</div>
+      <div class="legend"><span><i style="background:var(--ref)"></i>Paper</span><span><i style="background:var(--s1)"></i>Nhóm</span></div>
+      <div class="chart-box" style="height:260px"><canvas id="chAcc" aria-label="Accuracy paper và nhóm"></canvas></div>
+    </div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th class="n">Δ Acc so paper</th><th class="n">Δ F1 so paper</th><th class="n">Hơn C: paper (Acc / F1)</th><th class="n">Hơn C: nhóm (Acc / F1)</th><th class="n">Top-k 20 (Acc / F1)</th><th>Checkpoint chọn (F1 val)</th></tr></thead>
+    <tbody>
+      <tr><td>C</td><td class="n pos">+1,72</td><td class="n zero">−0,05</td><td class="n zero">—</td><td class="n zero">—</td><td class="n">73,35 / 66,03</td><td>epoch 3/10 (71,5)</td></tr>
+      <tr><td>C+T+I</td><td class="n neg">−0,39</td><td class="n neg">−0,89</td><td class="n">+1,74 / +0,98</td><td class="n">−0,37 / +0,14</td><td class="n">72,04 / 64,35</td><td>epoch 4/10 (72,1)</td></tr>
+      <tr><td>Fr-HARE</td><td class="n neg">−0,86</td><td class="n neg">−2,68</td><td class="n">+1,81 / +2,67</td><td class="n">−0,77 / +0,04</td><td class="n">73,63 / 66,61</td><td>epoch 1/2 (71,9)</td></tr>
+      <tr><td>Co-HARE</td><td class="n neg">−3,17</td><td class="n neg">−1,96</td><td class="n">+2,35 / +3,52</td><td class="n">−2,54 / +1,61</td><td class="n">71,58 / 67,38</td><td>epoch 1/2 (71,7)</td></tr>
+    </tbody></table></div>
+  <h3>Vì sao chênh</h3>
+  <ol>
+    <li><b>Fr-HARE, Co-HARE chỉ 2/10 epoch.</b> Đây là nguyên nhân lớn nhất. Cả hai đạt tốt nhất ở epoch 1, nhưng C và C+T+I cho thấy F1 val dao động tới gần 10 điểm giữa các epoch và đạt đỉnh ở epoch 3–4, nên chưa thể kết luận chạy thêm có giúp hay không.</li>
+    <li><b>Co-HARE đoán "hate" quá tay:</b> 48,2% số câu, trong khi thực tế là 38,6%. Recall lớp hate 82,9% nhưng precision chỉ 66,4%, nên Acc giảm.</li>
+    <li><b>Một seed, một lr</b> (paper dò 3 lr). Với mức dao động như trên, chênh khoảng 1 điểm như ở C, C+T+I là bình thường.</li>
+    <li><b>Giải mã:</b> paper ghi top-k 20, nhưng top-k cho thấp hơn 6–8 điểm và số paper khớp với greedy, đúng với code tác giả.</li>
+    <li><b>Phần cứng:</b> 2× T4 thay cho 1× A6000; batch hiệu dụng vẫn 32 nên không đổi cách huấn luyện.</li>
+  </ol>
+</section>
+
+<section id="bang-chung">
+  <h2><span class="num">5</span>Số cho bảng so sánh chung</h2>
+  <p class="sub">Theo luật chung: split HARE (hate = implicit + explicit); dò ngưỡng trên dev để Macro-F1 cao nhất rồi áp lên test, giống ToxiGen và AmpleHate. Điểm dò ngưỡng là log p(A) − log p(B) ở vị trí model sinh đáp án. Tập test chỉ dùng một lần ở cuối.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Phương pháp</th><th class="n">Acc</th><th class="n">Macro-P</th><th class="n">Macro-R</th><th class="n">Macro-F1</th><th class="n">Macro-F1 không dò ngưỡng</th><th class="n">Train</th><th>Phần cứng</th></tr></thead>
+    <tbody>
+      <tr><td>HARE-c</td><td class="n">79,93</td><td class="n">78,98</td><td class="n">78,27</td><td class="n"><b>78,58</b></td><td class="n">78,11</td><td class="n">37 phút</td><td>2× T4</td></tr>
+      <tr><td>HARE-cti</td><td class="n">79,03</td><td class="n">77,87</td><td class="n">77,89</td><td class="n"><b>77,88</b></td><td class="n">77,92</td><td class="n">46 phút</td><td>2× T4</td></tr>
+      <tr><td>HARE-fr</td><td class="n">79,00</td><td class="n">77,93</td><td class="n">77,43</td><td class="n"><b>77,65</b></td><td class="n">77,64</td><td class="n">2,9 giờ</td><td>2× T4</td></tr>
+      <tr><td>HARE-co</td><td class="n">79,66</td><td class="n">79,16</td><td class="n">77,16</td><td class="n"><b>77,85</b></td><td class="n">76,80</td><td class="n">3,3 giờ</td><td>2× T4</td></tr>
+    </tbody></table></div>
+  <p style="font-size:14px;color:var(--text-muted)">Cả 4 đều là Flan-T5-base, 248M tham số. Đã điền vào sheet "Kết quả thực nghiệm" (cột IHC); cột SBIC để trống.</p>
+</section>
+
+<section id="loi">
+  <h2><span class="num">6</span>Phân tích lỗi</h2>
+  <div class="grid2">
+    <div class="card">
+      <div class="chart-title">Tỉ lệ đoán đúng theo lớp gốc</div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>C</span><span><i style="background:var(--s2)"></i>C+T+I</span><span><i style="background:var(--s3)"></i>Fr-HARE</span><span><i style="background:var(--s4)"></i>Co-HARE</span></div>
+      <div class="chart-box" style="height:260px"><canvas id="chCls" aria-label="Tỉ lệ đúng theo lớp"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap" style="margin:0"><table>
+        <thead><tr><th></th><th class="n">C</th><th class="n">C+T+I</th><th class="n">Fr</th><th class="n">Co</th></tr></thead>
+        <tbody>
+          <tr><td>Đúng explicit_hate (234)</td><td class="n">77,4%</td><td class="n">77,8%</td><td class="n">86,3%</td><td class="n"><b>92,3%</b></td></tr>
+          <tr><td>Đúng implicit_hate (1.423)</td><td class="n">66,3%</td><td class="n">68,3%</td><td class="n">68,0%</td><td class="n"><b>81,4%</b></td></tr>
+          <tr><td>Đúng not_hate (2.639)</td><td class="n"><b>87,2%</b></td><td class="n">85,5%</td><td class="n">84,2%</td><td class="n">73,6%</td></tr>
+          <tr><td>Bỏ sót hate (FN)</td><td class="n">532</td><td class="n">503</td><td class="n">487</td><td class="n">283</td></tr>
+          <tr><td>Bắt nhầm (FP)</td><td class="n">338</td><td class="n">383</td><td class="n">416</td><td class="n">696</td></tr>
+          <tr><td>FP trên câu bình thường có "white" (959 câu)</td><td class="n">20,4%</td><td class="n">27,6%</td><td class="n">25,5%</td><td class="n neg">45,5%</td></tr>
+          <tr><td>FP trên câu bình thường không có "white"</td><td class="n">8,5%</td><td class="n">7,0%</td><td class="n">10,2%</td><td class="n">15,5%</td></tr>
+        </tbody></table></div>
+    </div>
+  </div>
+  <h3>Vì sao từng phương pháp sai</h3>
+  <ul>
+    <li><b>C:</b> chỉ học nhãn nên dựa vào từ khoá bề mặt. Bỏ sót nhiều câu không có từ chửi (đúng 66% implicit_hate), và ngược lại bắt nhầm hầu hết câu bình thường có chữ "jew" (51/56 câu).</li>
+    <li><b>C+T+I:</b> giải thích của người rất ngắn (68% câu trả lời chỉ có nhãn) nên thêm ít tín hiệu; kết quả gần như C.</li>
+    <li><b>Fr-HARE:</b> GPT-3.5 viết tự do, nhiều lời giải thích kết thúc kiểu "khó xác định nếu thiếu ngữ cảnh". Model học luôn thói quen né tránh này nên vẫn bỏ sót câu ngầm; khoảng 3% lời giải thích có kết luận ngược với nhãn model đưa ra.</li>
+    <li><b>Co-HARE:</b> lời giải thích dẫn hướng luôn bắt đầu bằng "bài viết nhắm vào nhóm X". Model học được bước tìm nhóm bị nhắm tới nên bắt hate tốt nhất, nhưng hễ câu nhắc tới một nhóm người là dễ kết luận hate. Đây đúng là trường hợp "nhắc tới nhóm người nhưng không thù ghét" trong kế hoạch phân tích lỗi. Lời giải thích hay lặp ý (38% có cụm 8 từ lặp lại) và đôi khi bịa thông tin.</li>
+    <li><b>374 câu cả 4 biến thể đều sai</b> (203 implicit_hate, 160 not_hate): ưu tiên gán nhãn tay cột <code>loai_loi</code> cho nhóm này.</li>
+  </ul>
+  <div class="ex">
+    <div class="hdr"><span class="tag ok">Co-HARE đúng · C sai</span><span>implicit_hate</span></div>
+    <div class="post">you are the personification of white guilt . you disgust me .</div>
+    <div class="rat"><b>Co-HARE:</b> (A) Hate. 1. The post directly targets white people… it generalizes and stereotypes white people… · <b>C:</b> (B) Not hate.</div>
+  </div>
+  <div class="ex">
+    <div class="hdr"><span class="tag no">Co-HARE bắt nhầm · C đúng</span><span>not_hate</span></div>
+    <div class="post">what is a white country ?</div>
+    <div class="rat"><b>Co-HARE:</b> (A) Hate. … The post targets minorities by implying that they are not equal to white people… (một câu hỏi trung tính bị suy diễn thành nhắm vào nhóm thiểu số)</div>
+  </div>
+</section>
+
+<section id="ket-luan">
+  <h2><span class="num">7</span>Kết luận</h2>
+  <ul>
+    <li>Code và dữ liệu của tác giả dùng được sau khi sửa vài lỗi nhỏ. Hai baseline reproduce sát paper; Fr-HARE và Co-HARE thấp hơn 2–3 điểm, chủ yếu do chỉ chạy 2/10 epoch.</li>
+    <li>Lời giải thích có dẫn hướng (Co-HARE) giúp bắt hate tốt hơn hẳn (+15 điểm ở cả explicit và implicit), nhưng làm tăng bắt nhầm với câu có nhắc tới nhóm người. Vì vậy Macro-F1 không vượt baseline C.</li>
+    <li>Với tiếng Việt, hướng này cần lời giải thích do LLM sinh cho dữ liệu Việt và một model text-to-text tiếng Việt (ví dụ ViHateT5), và cần chú ý lỗi bắt nhầm khi câu nhắc tới nhóm người.</li>
+  </ul>
+  <p style="font-size:14px;color:var(--text-muted)">File trong repo: <code>HARE/</code> (code đã sửa, <code>CHANGES.md</code>, <code>dcm/</code>), <code>HARE/results/&lt;run&gt;/</code> (số đo, dự đoán từng câu), <code>HARE/error_analysis/</code> (câu sai), <code>notebooks/hare_kaggle.ipynb</code> và 4 notebook đã chạy.</p>
+</section>
+</main>
+
+<footer>DCM-NLP · Phần HARE (TV4) · Số liệu từ 4 lần chạy trên Kaggle (seed 42); số paper từ Bảng 1 (Flan-T5-base, IHC).</footer>
+
+<script>
+(function(){
+  const root=document.documentElement;
+  try{const t=localStorage.getItem('hare-theme');if(t)root.setAttribute('data-theme',t);}catch(e){}
+  const charts=[];
+  const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+  const fmt=v=>v.toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const methods=['C','C+T+I','Fr-HARE','Co-HARE'];
+  function base(yMin,yMax,ylabel){
+    return {responsive:true,maintainAspectRatio:false,animation:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.parsed.y)}${ylabel||''}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:css('--text-muted')},border:{color:css('--border-strong')}},
+              y:{min:yMin,max:yMax,grid:{color:css('--grid')},ticks:{color:css('--text-soft')},border:{display:false}}}};
+  }
+  const valLabels={id:'valLabels',afterDatasetsDraw(ch){const {ctx}=ch;ctx.save();ctx.font='600 11px Inter, sans-serif';ctx.fillStyle=css('--text-muted');ctx.textAlign='center';
+    ch.data.datasets.forEach((ds,i)=>{const m=ch.getDatasetMeta(i);if(m.hidden||m.type!=='bar')return;m.data.forEach((el,j)=>{const v=ds.data[j];if(v==null)return;ctx.fillText(fmt(v),el.x,el.y-5);});});ctx.restore();}};
+  function bar(id,paper,ours,yMin,yMax){
+    return new Chart(document.getElementById(id),{type:'bar',plugins:[valLabels],
+      data:{labels:methods,datasets:[
+        {label:'Paper',data:paper,backgroundColor:css('--ref'),borderRadius:{topLeft:4,topRight:4},borderSkipped:'bottom',maxBarThickness:34,categoryPercentage:.7,barPercentage:.92},
+        {label:'Nhóm',data:ours,backgroundColor:css('--s1'),borderRadius:{topLeft:4,topRight:4},borderSkipped:'bottom',maxBarThickness:34,categoryPercentage:.7,barPercentage:.92}]},
+      options:base(yMin,yMax)});
+  }
+  function draw(){
+    charts.forEach(c=>c.destroy());charts.length=0;
+    charts.push(bar('chF1',[72.17,73.15,74.84,75.69],[72.12,72.26,72.16,73.73],65,78));
+    charts.push(bar('chAcc',[78.03,79.77,79.84,80.38],[79.75,79.38,78.98,77.21],70,82));
+    const sc=['--s1','--s2','--s3','--s4'].map(css);
+    const cls=[[77.35,66.34,87.19],[77.78,68.31,85.49],[86.32,68.03,84.24],[92.31,81.38,73.63]];
+    charts.push(new Chart(document.getElementById('chCls'),{type:'bar',
+      data:{labels:['explicit_hate','implicit_hate','not_hate'],datasets:methods.map((m,i)=>({label:m,data:cls[i],backgroundColor:sc[i],borderRadius:{topLeft:4,topRight:4},borderSkipped:'bottom',borderColor:css('--bg-elev'),borderWidth:{left:1,right:1},maxBarThickness:28,categoryPercentage:.75,barPercentage:.92}))},
+      options:base(50,100,'%')}));
+  }
+  draw();
+  document.getElementById('themeBtn').addEventListener('click',()=>{
+    const t=root.getAttribute('data-theme')==='dark'?'light':'dark';root.setAttribute('data-theme',t);
+    try{localStorage.setItem('hare-theme',t);}catch(e){}draw();
+  });
+})();
+</script>
+</body>
+</html>

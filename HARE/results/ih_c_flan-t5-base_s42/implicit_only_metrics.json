@@ -1,0 +1,59 @@
+{
+  "score@0": {
+    "acc": 0.7988675529295913,
+    "macro_p": 0.782023647852389,
+    "macro_r": 0.7676541961927379,
+    "macro_f1": 0.7736004521641011,
+    "hate_p": 0.7363494539781591,
+    "hate_r": 0.6633872101194659,
+    "hate_f1": 0.6979667282809612
+  },
+  "thr_tuned": {
+    "acc": 0.8013293943870015,
+    "macro_p": 0.7877644606565919,
+    "macro_r": 0.7646917141307332,
+    "macro_f1": 0.7733584125297344,
+    "hate_p": 0.7541254125412541,
+    "hate_r": 0.6423049894588897,
+    "hate_f1": 0.6937381404174573
+  },
+  "threshold": 0.14711901545524653,
+  "val_thr_tuned": {
+    "acc": 0.7978567949342426,
+    "macro_p": 0.7822988053054155,
+    "macro_r": 0.760328180276737,
+    "macro_f1": 0.7686913172943892,
+    "hate_p": 0.7438625204582652,
+    "hate_r": 0.6374474053295933,
+    "hate_f1": 0.6865558912386707
+  },
+  "eval_seconds": 72.9,
+  "n_params": 247577856,
+  "meta": {
+    "exp": "ih_c",
+    "model": "google/flan-t5-base",
+    "seed": 42,
+    "epochs": 10.0,
+    "lr": "5e-4",
+    "ngpu": 2,
+    "gpu": "Tesla T4",
+    "per_device_bs": 16,
+    "grad_accum": 1,
+    "eff_bs": 32,
+    "train_file": "/tmp/hare_data/implicit-hate/IH_train.csv",
+    "val_file": "/tmp/hare_data/implicit-hate/IH_val.csv",
+    "test_file": "/tmp/hare_data/implicit-hate/IH_test.csv",
+    "task": "implicit",
+    "reasoning": false,
+    "train_plus_eval_seconds": 2302.7,
+    "smoke": 0,
+    "fp16": false,
+    "best_val_cls_f1": 0.7151088348271447,
+    "train_samples_per_second": 57.742,
+    "val_eval_seconds_per_sample": 0.006043109869646183,
+    "completed_epochs": 10,
+    "projected_hours_per_full_epoch": 0.07,
+    "projected_hours_10_epochs": 0.7,
+    "epochs_fit_in_11h_session": 158
+  }
+}
