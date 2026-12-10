@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phân tích lỗi dự đoán IHC Stage 1</title>
+  <style>
+    :root { --bg:#f5f7fb; --card:#fff; --ink:#172033; --muted:#5e6a7d; --accent:#2563eb; --border:#dbe3ef; --red:#b91c1c; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:Segoe UI,Arial,sans-serif; line-height:1.55; }
+    main { max-width:1180px; margin:auto; padding:32px 20px 56px; }
+    h1 { margin-bottom:8px; font-size:2rem; }
+    h2 { margin-top:0; }
+    h3 { margin-top:0; }
+    .lead, .meta { color:var(--muted); }
+    .lead { max-width:930px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; margin:16px 0; box-shadow:0 3px 12px #17324d0b; }
+    .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:22px 0; }
+    .kpi { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .kpi strong { display:block; font-size:1.55rem; color:var(--accent); }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { border-bottom:1px solid var(--border); padding:9px; text-align:left; vertical-align:top; }
+    th { background:#eef3fb; color:#30415e; }
+    tbody tr:hover { background:#fafcff; }
+    .grid-two { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+    .note { border-left:4px solid var(--accent); padding-left:14px; }
+    .warn { border-left-color:var(--red); }
+    ul { padding-left:20px; }
+    li { margin-bottom:9px; }
+    .rid { font-family:Consolas,monospace; font-size:.86rem; color:var(--accent); }
+    @media (max-width:760px) {
+      .kpis { grid-template-columns:1fr 1fr; }
+      .grid-two { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Phân tích lỗi dự đoán IHC Stage 1</h1>
+  <p class="lead">Báo cáo thống kê các câu mà <b>cả ba feature method</b> (<code>ngram</code>, <code>tfidf</code>, <code>glove</code>) cùng dự đoán sai cho từng estimator. Đây là tập lỗi chung theo từng estimator, không phải tập lỗi chung cho cả ba estimator.</p>
+  <p class="meta">Nguồn: <code>common_errors_ngram_tfidf_glove.csv</code>; test set IHC: 4,296 câu; nhãn positive là <code>hate</code>.</p>
+
+  <div class="kpis">
+    <div class="kpi"><strong>1,839</strong>Tổng dòng lỗi trong báo cáo</div>
+    <div class="kpi"><strong>944</strong>Root id duy nhất</div>
+    <div class="kpi"><strong>276</strong>Câu sai chung cả 3 estimator</div>
+    <div class="kpi"><strong>14.27%</strong>Tỷ lệ dòng lỗi trên 3 × 4,296</div>
+  </div>
+
+  <section class="card">
+    <h2>1. Thống kê theo estimator và loại lỗi</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Estimator</th><th>Loại lỗi</th><th>Số câu</th><th>% test</th><th>Độ dài TB</th><th>Độ dài trung vị</th><th>implicit_hate</th><th>explicit_hate</th><th>not_hate</th></tr></thead>
+        <tbody>
+          <tr><td>SVM</td><td>not_hate → hate</td><td>336</td><td>7.82%</td><td>89.5</td><td>91</td><td>0</td><td>0</td><td>336</td></tr>
+          <tr><td>SVM</td><td>hate → not_hate</td><td>270</td><td>6.28%</td><td>90.0</td><td>90</td><td>247</td><td>23</td><td>0</td></tr>
+          <tr><td>NB</td><td>not_hate → hate</td><td>372</td><td>8.66%</td><td>98.6</td><td>97</td><td>0</td><td>0</td><td>372</td></tr>
+          <tr><td>NB</td><td>hate → not_hate</td><td>165</td><td>3.84%</td><td>72.4</td><td>73</td><td>154</td><td>11</td><td>0</td></tr>
+          <tr><td>LogReg</td><td>not_hate → hate</td><td>406</td><td>9.45%</td><td>90.2</td><td>91</td><td>0</td><td>0</td><td>406</td></tr>
+          <tr><td>LogReg</td><td>hate → not_hate</td><td>290</td><td>6.75%</td><td>90.7</td><td>92</td><td>265</td><td>25</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Đọc nhanh:</b> LogReg có số dòng lỗi cao nhất (696; 16.20% test), tiếp theo SVM (606; 14.11%) và NB (537; 12.50%). Mọi lỗi <code>not_hate → hate</code> đều xuất phát từ nhãn gốc <code>not_hate</code>. Với lỗi <code>hate → not_hate</code>, phần lớn là <code>implicit_hate</code>: 247/270 SVM, 154/165 NB và 265/290 LogReg.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Mức độ trùng lặp giữa các estimator</h2>
+    <div class="grid-two">
+      <div>
+        <p>Trong 944 root id duy nhất:</p>
+        <ul>
+          <li><b>276 câu</b> sai ở cả 3 estimator.</li>
+          <li><b>343 câu</b> sai ở đúng 2 estimator.</li>
+          <li><b>325 câu</b> chỉ sai ở 1 estimator.</li>
+        </ul>
+      </div>
+      <div>
+        <p>Trong 276 câu sai chung cả 3 estimator:</p>
+        <ul>
+          <li><b>94 câu</b> <code>hate → not_hate</code>.</li>
+          <li><b>182 câu</b> <code>not_hate → hate</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note"><b>Nhận xét:</b> 29.2% root id lỗi xuất hiện ở cả ba estimator, cho thấy có một nhóm câu khó hoặc có đặc trưng gây nhầm lẫn bền vững theo nhiều mô hình. Tuy nhiên 34.4% chỉ sai ở một estimator, nên lựa chọn estimator vẫn tạo ra sai lệch riêng.</p>
+  </section>
+
+  <section class="card">
+    <h2>3. Đặc điểm độ dài câu</h2>
+    <p>Các câu lỗi <code>not_hate → hate</code> có độ dài trung bình tương đương hoặc hơi dài hơn các câu lỗi ngược lại ở SVM và LogReg. Riêng NB có chênh lệch rõ nhất: câu <code>not_hate → hate</code> dài trung bình 98.6 ký tự, trong khi <code>hate → not_hate</code> chỉ 72.4 ký tự.</p>
+    <p class="note warn"><b>Nhận xét:</b> Độ dài không phải tín hiệu phân tách mạnh vì các giá trị trung bình của từng nhóm đều nằm gần nhau và có phạm vi rộng. Không nên kết luận câu dài luôn bị phân loại sai chỉ dựa trên thống kê mô tả này.</p>
+  </section>
+
+  <section class="card">
+    <h2>4. Từ và cụm từ nổi bật</h2>
+    <div class="grid-two">
+      <div>
+        <h3>not_hate → hate</h3>
+        <p>Từ nhiều nhất: <code>white</code> (707), <code>people</code> (206), <code>all</code> (128), <code>black</code> (126), <code>race</code> (116), <code>hate</code> (110), <code>whites</code> (89), <code>don't</code> (89), <code>like</code> (88), <code>kill</code> (83).</p>
+        <p>Cụm từ nổi bật: <code>white people</code> (76), <code>white race</code> (38), <code>anti white</code> (31), <code>white genocide</code> (22), <code>black white</code> (21), <code>non white</code> (19), <code>hate crime</code> (18).</p>
+      </div>
+      <div>
+        <h3>hate → not_hate</h3>
+        <p>Từ nhiều nhất: <code>white</code> (382), <code>people</code> (114), <code>via</code> (76), <code>racist</code> (74), <code>more</code> (48), <code>right</code> (40), <code>just</code> (35), <code>i'm</code> (35), <code>hate</code> (34), <code>all</code> (34).</p>
+        <p>Cụm từ nổi bật: <code>white people</code> (62), <code>anti white</code> (19), <code>white race</code> (18), <code>alt right</code> (17), <code>white supremacy</code> (16), <code>white america</code> (15), <code>white supremacist</code> (13).</p>
+      </div>
+    </div>
+    <p class="note"><b>Nhận xét:</b> Các từ phổ biến phản ánh chủ đề sắc tộc, dân tộc, chính trị và xã hội, nhưng đây là tần suất thô, không chứng minh nguyên nhân gây sai. Các cụm từ cần được xem cùng ngữ cảnh; một từ xuất hiện nhiều có thể là từ trung tính trong câu không hate hoặc trong câu hate mang tính hàm ý.</p>
+  </section>
+
+  <section class="card">
+    <h2>5. Nhận xét tổng hợp</h2>
+    <ul>
+      <li><b>Khó khăn chủ yếu nằm ở hate ngầm:</b> phần lớn lỗi bỏ sót hate thuộc <code>implicit_hate</code>, đặc biệt ở SVM và LogReg. Điều này phù hợp với bản chất của hate ngầm: nội dung có thể không chứa lời lẽ công khai mang tính thù ghét.</li>
+      <li><b>False positive vẫn đáng kể:</b> lỗi <code>not_hate → hate</code> chiếm 1,114/1,839 dòng lỗi (60.6%). Các mô hình có xu hướng gắn nhãn hate cho câu có từ ngữ nhạy cảm hoặc liên quan chủ đề sắc tộc/chính trị dù nội dung thực tế không hate.</li>
+      <li><b>NB khác biệt về độ dài:</b> NB bỏ sót ít câu hate hơn nhưng lại tạo nhiều false positive trên câu dài; cần kiểm tra riêng vì đây có thể là ảnh hưởng của mô hình xác suất hoặc đặc trưng bag-of-words.</li>
+      <li><b>Nhóm lỗi chung đáng kể:</b> 276 câu sai ở cả ba estimator cho thấy cần ưu tiên kiểm tra thủ công và bổ sung dữ liệu/đặc trưng ngữ cảnh cho nhóm này.</li>
+      <li><b>Không suy diễn nhân quả:</b> Báo cáo mô tả các mẫu trong tập test; chưa kiểm chứng nguyên nhân bằng ablation, phân tích ngữ nghĩa hoặc đánh giá con người.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>6. Ví dụ câu sai (rút gọn)</h2>
+    <p>Các ví dụ dưới đây được chọn theo độ dài ngắn nhất trong từng nhóm để dễ đọc; không đại diện cho toàn bộ phân bố.</p>
+    <div class="grid-two">
+      <div>
+        <h3>SVM</h3>
+        <h4>not_hate → hate</h4>
+        <ul>
+          <li><span class="rid">758550987552464896</span> — jew bankers !</li>
+          <li><span class="rid">761403792608796672</span> — white genocide !</li>
+          <li><span class="rid">789296724233756673</span> — white genocide is</li>
+        </ul>
+        <h4>hate → not_hate</h4>
+        <ul>
+          <li><span class="rid">906616097733935232</span> — aww, it can't read</li>
+          <li><span class="rid">643077257859330050</span> — white house is muslim</li>
+          <li><span class="rid">898969139737272321</span> — communist news network</li>
+        </ul>
+      </div>
+      <div>
+        <h3>NB</h3>
+        <h4>not_hate → hate</h4>
+        <ul>
+          <li><span class="rid">932129468835139585</span> — where are the white kids ?</li>
+          <li><span class="rid">892385911924817920</span> — where are all the white people ?</li>
+          <li><span class="rid">941791434885120001</span> — and yet they hate black people ?</li>
+        </ul>
+        <h4>hate → not_hate</h4>
+        <ul>
+          <li><span class="rid">906616097733935232</span> — aww, it can't read</li>
+          <li><span class="rid">643077257859330050</span> — white house is muslim</li>
+          <li><span class="rid">898969139737272321</span> — communist news network</li>
+        </ul>
+      </div>
+    </div>
+    <h3>LogReg</h3>
+    <div class="grid-two">
+      <div>
+        <h4>not_hate → hate</h4>
+        <ul>
+          <li><span class="rid">758550987552464896</span> — jew bankers !</li>
+          <li><span class="rid">761403792608796672</span> — white genocide !</li>
+          <li><span class="rid">789296724233756673</span> — white genocide is</li>
+        </ul>
+      </div>
+      <div>
+        <h4>hate → not_hate</h4>
+        <ul>
+          <li><span class="rid">906616097733935232</span> — aww, it can't read</li>
+          <li><span class="rid">643077257859330050</span> — white house is muslim</li>
+          <li><span class="rid">898969139737272321</span> — communist news network</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>7. Hướng phân tích tiếp theo</h2>
+    <ol>
+      <li>Phân loại 276 câu sai chung theo chủ đề, kiểu diễn đạt và mức độ hàm ý.</li>
+      <li>So sánh các câu sai chung với các câu dự đoán đúng có từ khóa tương tự để tìm đặc trưng phân biệt.</li>
+      <li>Kiểm tra lỗi theo <code>implicit_hate</code> và <code>explicit_hate</code> riêng; đặc biệt xem xét cách xử lý hate ngầm.</li>
+      <li>Thử thêm đặc trưng ngữ cảnh hoặc mô hình hiểu ngữ nghĩa, rồi đối chiếu lại đúng tập 276 câu này.</li>
+      <li>Đánh giá bởi người gắn nhãn trên một mẫu ngẫu nhiên để kiểm tra chất lượng nhãn gốc.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>
