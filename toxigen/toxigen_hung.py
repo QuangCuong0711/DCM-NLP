@@ -7,6 +7,8 @@ Các lệnh:
   python toxigen_hung.py finetune  --model roberta-base --seed 42                        # (b) chỉ IHC
   python toxigen_hung.py finetune  --model roberta-base --toxigen_n 40000 --seed 42      # (c) ToxiGen -> IHC
   python toxigen_hung.py finetune  --model GroNLP/hateBERT --seed 42                     # baseline số 3
+  Thêm --data sbic vào zeroshot / finetune để train + test trên SBIC (offensiveYN >= 0.5)
+  python make_table.py results/toxigen_results.csv            # in bảng IHC | SBIC (ACC, P, R, Macro-F1)
 
 Mỗi lần chạy ghi 1 dòng vào results/toxigen_results.csv và lưu dự đoán từng câu
 vào error_analysis/toxigen/<run_name>_test_preds.csv để làm phân tích lỗi.
@@ -20,7 +22,8 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from sklearn.metrics import (accuracy_score, f1_score, precision_recall_fscore_support,
+                             roc_auc_score)
 from torch.utils.data import DataLoader
 from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
                           get_linear_schedule_with_warmup)
@@ -74,6 +77,23 @@ def load_ihc_pure(split):
     return df[["id", "text", "label", "subtype"]].reset_index(drop=True)
 
 
+def load_sbic(split):
+    """SBIC v2 bản gộp theo bài (agg). label = 1 nếu offensiveYN >= 0.5 (giống baselines/ của nhóm).
+    trn 35.424 / dev 4.666 / tst 4.691 câu."""
+    name = {"train": "trn", "dev": "dev", "test": "tst"}[split]
+    df = pd.read_csv(os.path.join(REPO, f"data/SBIC/SBIC.v2.agg.{name}.csv"))
+    df = df.dropna(subset=["post", "offensiveYN"]).reset_index(drop=True)
+    df["id"] = f"sbic_{name}_" + df.index.astype(str)
+    df["text"] = df["post"].astype(str).str.strip()
+    df["label"] = (df["offensiveYN"] >= 0.5).astype(int)
+    df["subtype"] = np.where(df["label"] == 1, "offensive", "not_offensive")
+    return df[["id", "text", "label", "subtype"]]
+
+
+def load_split(data, split):
+    return load_ihc_pure(split) if data == "ihc" else load_sbic(split)
+
+
 def tune_threshold(y_true, prob):
     """Dò ngưỡng trên dev để Macro-F1 cao nhất. Lưới giống hệt AmpleHate: 0.05 -> 0.95, bước 0.05."""
     best_t, best_f1 = 0.5, -1
@@ -86,9 +106,12 @@ def tune_threshold(y_true, prob):
 
 def compute_metrics(y_true, prob, thr):
     pred = (prob >= thr).astype(int)
+    mp, mr, _, _ = precision_recall_fscore_support(y_true, pred, average="macro", zero_division=0)
+    hp, hr, _, _ = precision_recall_fscore_support(y_true, pred, average="binary", zero_division=0)
     out = {"macro_f1": f1_score(y_true, pred, average="macro"),
            "acc": accuracy_score(y_true, pred),
-           "f1_hate": f1_score(y_true, pred, pos_label=1, average="binary")}
+           "f1_hate": f1_score(y_true, pred, pos_label=1, average="binary"),
+           "macro_p": mp, "macro_r": mr, "p_hate": hp, "r_hate": hr}
     try:
         out["auc"] = roc_auc_score(y_true, prob)
     except ValueError:
@@ -98,12 +121,19 @@ def compute_metrics(y_true, prob, thr):
 
 FIELDS = ["time", "run", "model", "seed", "toxigen_n", "train_sec", "infer_sec", "threshold",
           "dev_macro_f1", "test_macro_f1", "test_acc", "test_f1_hate", "test_auc",
-          "test_macro_f1_thr0.5", "recall_implicit", "recall_explicit", "ihc_mode", "n_params", "gpu"]
+          "test_macro_f1_thr0.5", "recall_implicit", "recall_explicit", "ihc_mode", "n_params", "gpu",
+          "dataset", "test_macro_p", "test_macro_r", "test_p_hate", "test_r_hate"]
 
 
 def append_result(row):
     os.makedirs(os.path.dirname(RESULTS_CSV) or ".", exist_ok=True)
     new = not os.path.exists(RESULTS_CSV)
+    if not new:                          # file cũ thiếu cột mới -> viết lại header cho khớp
+        with open(RESULTS_CSV) as f:
+            header = f.readline().strip().split(",")
+        if header != FIELDS:
+            old = pd.read_csv(RESULTS_CSV)
+            old.reindex(columns=FIELDS).to_csv(RESULTS_CSV, index=False)
     with open(RESULTS_CSV, "a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS, restval="", extrasaction="ignore")
         if new:
@@ -203,8 +233,9 @@ def train_loop(model, tok, train_df, dev_df, epochs, lr, bs, max_len, warmup=0.0
     return model
 
 
-def eval_on_ihc(model, tok, run_name, extra, max_len=128):
-    dev_df, test_df = load_ihc_pure("dev"), load_ihc_pure("test")
+def evaluate(model, tok, run_name, extra, data="ihc", max_len=128):
+    """Dò ngưỡng trên dev của chính bộ dữ liệu đó, rồi chấm trên test."""
+    dev_df, test_df = load_split(data, "dev"), load_split(data, "test")
     p_dev = predict_proba(model, tok, dev_df["text"].tolist(), max_len=max_len)
     thr = tune_threshold(dev_df["label"].values, p_dev)
     p_test = predict_proba(model, tok, test_df["text"].tolist(), max_len=max_len)
@@ -215,18 +246,25 @@ def eval_on_ihc(model, tok, run_name, extra, max_len=128):
     os.makedirs(PRED_DIR, exist_ok=True)
     out = test_df.copy()
     out["prob_hate"], out["pred"] = p_test, (p_test >= thr).astype(int)
-    out.to_csv(os.path.join(PRED_DIR, f"{run_name}_{IHC_MODE}_test_preds.csv"), index=False)
+    tag = IHC_MODE if data == "ihc" else "sbic"
+    out.to_csv(os.path.join(PRED_DIR, f"{run_name}_{tag}_test_preds.csv"), index=False)
+
+    def rec(sub):
+        m = out.subtype == sub
+        return round(float(out.loc[m, "pred"].mean()), 4) if m.any() else ""
 
     row = {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "run": run_name, **extra,
+           "dataset": data,
            "threshold": round(thr, 2),
            "dev_macro_f1": round(m_dev["macro_f1"], 4),
            "test_macro_f1": round(m_test["macro_f1"], 4), "test_acc": round(m_test["acc"], 4),
+           "test_macro_p": round(m_test["macro_p"], 4), "test_macro_r": round(m_test["macro_r"], 4),
+           "test_p_hate": round(m_test["p_hate"], 4), "test_r_hate": round(m_test["r_hate"], 4),
            "test_f1_hate": round(m_test["f1_hate"], 4), "test_auc": round(float(m_test["auc"]), 4),
            "test_macro_f1_thr0.5": round(m_test05["macro_f1"], 4),
-           "recall_implicit": round(float(out.loc[out.subtype == "implicit_hate", "pred"].mean()), 4),
-           "recall_explicit": (round(float(out.loc[out.subtype == "explicit_hate", "pred"].mean()), 4)
-                               if (out.subtype == "explicit_hate").any() else ""),
-           "ihc_mode": IHC_MODE, "n_params": count_params(model), "gpu": gpu_name()}
+           "recall_implicit": rec("implicit_hate"), "recall_explicit": rec("explicit_hate"),
+           "ihc_mode": IHC_MODE if data == "ihc" else "", "n_params": count_params(model),
+           "gpu": gpu_name()}
     append_result(row)
     return row
 
@@ -261,21 +299,26 @@ def cmd_zeroshot(a):
     set_seed(a.seed)
     tok = AutoTokenizer.from_pretrained(TOXIGEN_CKPT)
     model = AutoModelForSequenceClassification.from_pretrained(TOXIGEN_CKPT).to(device())
-    eval_on_ihc(model, tok, "a_toxigen_ckpt_zeroshot",
-                {"model": TOXIGEN_CKPT, "seed": a.seed, "toxigen_n": "", "train_sec": 0, "infer_sec": ""})
+    run = "a_toxigen_ckpt_zeroshot" + ("_sbic" if a.data == "sbic" else "")
+    evaluate(model, tok, run,
+             {"model": TOXIGEN_CKPT, "seed": a.seed, "toxigen_n": "", "train_sec": 0, "infer_sec": ""},
+             data=a.data)
 
 
 def cmd_finetune(a):
     set_seed(a.seed)
     short = a.model.split("/")[-1]
     tag = ("c" if a.toxigen_n else "b") if "roberta" in a.model.lower() else "base3"
-    run = f"{tag}_{short}" + (f"_tg{a.toxigen_n // 1000}k" if a.toxigen_n else "_ihc") + f"_s{a.seed}"
+    # ví dụ: b_roberta-base_ihc_s42, c_roberta-base_tg40k_s42 (IHC); b_roberta-base_sbic_s42 (SBIC)
+    run = f"{tag}_{short}" + (f"_tg{a.toxigen_n // 1000}k" if a.toxigen_n else "")
+    run += "_sbic" if a.data == "sbic" else ("" if a.toxigen_n else "_ihc")
+    run += f"_s{a.seed}"
     if a.limit:
         run += f"_debug{a.limit}"
     tok = AutoTokenizer.from_pretrained(a.model)
     model = AutoModelForSequenceClassification.from_pretrained(a.model, num_labels=2)
 
-    train_df, dev_df = load_ihc_pure("train"), load_ihc_pure("dev")
+    train_df, dev_df = load_split(a.data, "train"), load_split(a.data, "dev")
     if a.limit:                          # chạy thử vài trăm câu trước cho chắc code đúng
         train_df = train_df.sample(a.limit, random_state=a.seed)
         dev_df = dev_df.sample(min(a.limit, len(dev_df)), random_state=a.seed)
@@ -286,12 +329,12 @@ def cmd_finetune(a):
         print(f"== Stage 1: {len(tg)} câu ToxiGen, {a.stage1_epochs} epoch")
         model = train_loop(model, tok, tg, dev_df, a.stage1_epochs, a.lr, a.bs, a.max_len,
                            select_on_dev=False)
-    print(f"== Stage 2: IHC train {len(train_df)} câu, {a.epochs} epoch")
+    print(f"== Stage 2: {a.data.upper()} train {len(train_df)} câu, {a.epochs} epoch")
     model = train_loop(model, tok, train_df, dev_df, a.epochs, a.lr, a.bs, a.max_len,
                        ckpt_path=os.path.join(a.ckpt_dir, run) if a.save else None)
     train_sec = time.time() - t0
-    eval_on_ihc(model, tok, run, {"model": a.model, "seed": a.seed, "toxigen_n": a.toxigen_n or 0,
-                                  "train_sec": round(train_sec), "infer_sec": ""}, a.max_len)
+    evaluate(model, tok, run, {"model": a.model, "seed": a.seed, "toxigen_n": a.toxigen_n or 0,
+                               "train_sec": round(train_sec), "infer_sec": ""}, data=a.data, max_len=a.max_len)
 
 
 if __name__ == "__main__":
@@ -299,8 +342,10 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("humanval")
     z = sub.add_parser("zeroshot"); z.add_argument("--seed", type=int, default=42)
+    z.add_argument("--data", choices=["ihc", "sbic"], default="ihc")
     f = sub.add_parser("finetune")
     f.add_argument("--model", default="roberta-base")
+    f.add_argument("--data", choices=["ihc", "sbic"], default="ihc", help="bộ dữ liệu train + test")
     f.add_argument("--toxigen_n", type=int, default=0, help="0 = chỉ IHC (b); 40000 = ToxiGen->IHC (c)")
     f.add_argument("--stage1_epochs", type=int, default=1)
     f.add_argument("--epochs", type=int, default=4)
