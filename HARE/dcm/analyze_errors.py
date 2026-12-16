@@ -80,6 +80,13 @@ def main():
     for k in ["C", "CTI", "Fr"]:
         p = te[k + "_s"] > np.quantile(te[k + "_s"][neg], 1 - fpr)
         print(f"  {k}: gắn nhầm {100*p[neg].mean():.1f}%, phát hiện {100*p[~neg].mean():.1f}% (Co: {100*te.Co[~neg].mean():.1f}%)")
+        # khoảng tin cậy 95% của (Co - biến thể) ở cùng mức gắn nhầm, bootstrap theo câu
+        rng, Y, S, P = np.random.default_rng(0), te.y.values, te[k + "_s"].values, te.Co.values
+        d = []
+        for _ in range(a.n_boot):
+            i = rng.integers(0, len(Y), len(Y)); y, s, c = Y[i], S[i], P[i]
+            d.append(100 * (c[y == 1].mean() - (s[y == 1] > np.quantile(s[y == 0], 1 - c[y == 0].mean())).mean()))
+        lo, hi = np.percentile(d, [2.5, 97.5]); print(f"     Co-{k}: 95% [{lo:.2f}; {hi:.2f}]")
     print("\n[7] Lời giải thích")
     for k in ["CTI", "Fr", "Co"]:
         body = te[k + "_txt"].str.replace(LABEL, "", regex=True); has = body.str.len() > 0; ok = te[k] == te.y; okc = te.C == te.y
