@@ -9,6 +9,11 @@
 Chạy tay (không dùng notebook):
 ```bash
 python -m dcm.run_hare  --exp ih_co --model google/flan-t5-base --data_root /path/to/data --out_root outputs
-python -m dcm.hare_eval --run_dir outputs/ih_co_flan-t5-base_s42 --results_csv ../results/hare_results.csv
+python -m dcm.hare_eval --run_dir outputs/ih_co_flan-t5-base_s42_ep10 --results_csv ../results/hare_results.csv
 ```
-Chi tiết sửa đổi: `CHANGES.md`.
+Số liệu phân tích trong báo cáo:
+```bash
+pip install -r requirements_dcm.txt
+python -m dcm.analyze_errors        # chạy từ thư mục HARE/, không cần GPU
+```
+Chi tiết sửa đổi và thiết lập thực của các kết quả hiện có: `CHANGES.md`.

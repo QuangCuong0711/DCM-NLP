@@ -6,6 +6,9 @@ from transformers import Seq2SeqTrainer
 
 class ToxicTrainer(Seq2SeqTrainer):
     def compute_loss(self, model, inputs, return_outputs=False, **kwargs):  # [DCM-NLP] **kwargs cho transformers>=4.46
+        # [DCM-NLP] Giữ nguyên self.model như bản gốc: mọi kết quả trong results/ được chạy với dòng này.
+        # Lưu ý: khi chạy 2 GPU, self.model chưa được bọc DDP nên gradient không đồng bộ -> batch thực là 16, không phải 32
+        # (xem CHANGES.md). Muốn chạy lại với batch 32 thật thì đổi thành model(...).
         outputs = self.model(
             input_ids=inputs['query_inputs'],
             attention_mask=inputs['query_masks'],

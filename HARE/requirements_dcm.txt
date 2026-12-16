@@ -1,0 +1,10 @@
+# [DCM-NLP] Phiên bản đã dùng cho mọi lần chạy HARE trên Kaggle (Python 3.13, torch 2.11.0+cu130 có sẵn).
+# requirements.txt là file gốc của tác giả, không ghim phiên bản.
+transformers==4.46.3
+tokenizers>=0.20,<0.21
+accelerate==1.1.1
+huggingface_hub>=0.24,<1.0
+sentencepiece
+scikit-learn
+pandas
+scipy

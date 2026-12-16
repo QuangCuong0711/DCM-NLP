@@ -15,7 +15,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # thư mục
 
 # (task, reasoning, cti, train, val, test, per-device-batch gốc, grad-accum gốc, eval-batch)
 # Batch hiệu dụng của tác giả: C, C+T+I = 32x1 ; HARE = 8x4 = 32.
-# [DCM-NLP] HARE dùng 4x8 (2 GPU: 4x2x4) vì 8/GPU bị hết bộ nhớ T4 16GB ở batch có rationale dài; batch hiệu dụng vẫn 32
+# [DCM-NLP] HARE dùng 4x8 (2 GPU: 4x2x4) vì 8/GPU bị hết bộ nhớ T4 16GB ở batch có rationale dài; batch danh nghĩa vẫn 32
+# Batch thực khi chạy 2 GPU là 16, vì gradient hai GPU không đồng bộ (xem chú thích trong trainer.py và CHANGES.md).
 EXPS = {
     "ih_c":   ("implicit", False, False, "implicit-hate/IH_train.csv",         "implicit-hate/IH_val.csv",      "implicit-hate/IH_test.csv",      32, 1, 64),
     # Lưu ý: scripts/ih_baseline_cti.sh của tác giả trỏ vào IH_train.csv nên thực chất chạy lại C.
@@ -83,7 +84,7 @@ def main():
         bs = args.per_device_bs
         ga = max(total // (bs * ngpu), 1)
         assert bs * ngpu * ga == total, f"per_device_bs={bs} không chia hết batch hiệu dụng {total}"
-    # Giữ batch hiệu dụng = 32 như tác giả khi chạy trên 2 GPU (Kaggle 2xT4)
+    # Giữ batch danh nghĩa = 32 như tác giả khi chạy trên 2 GPU (Kaggle 2xT4)
     total = bs * ga
     if not args.per_device_bs and bs * ngpu * ga != total:
         ga = max(total // (bs * ngpu), 1)
