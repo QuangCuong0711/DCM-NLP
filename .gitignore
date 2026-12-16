@@ -1,1 +1,9 @@
 *.pyc
+baselines/glove.twitter.27B/glove.twitter.27B.25d.txt
+baselines/glove.twitter.27B/glove.twitter.27B.50d.txt
+baselines/glove.twitter.27B/glove.twitter.27B.100d.txt
+baselines/glove.twitter.27B/glove.twitter.27B.200d.txt
+baselines/glove.42B.300d.txt
+baselines/glove.42B.300d.zip
+baselines/glove.42B.300d.zip.part
+baselines/glove.42B.300d.txt.part

@@ -36,6 +36,12 @@ IHC_STG2_SIX_CLASSES = {
     "stereotypical",
     "threatening",
 }
+IHC_STG1_HATE_LABELS = {
+    "im_hate",
+    "ex_hate",
+    "implicit_hate",
+    "explicit_hate",
+}
 
 
 @dataclass
@@ -299,9 +305,9 @@ def _prepare_single_split(
         else:
             labels_series = work[label_col].astype(str).str.strip().str.lower()
             if task == "stg1_binary":
-                mask = labels_series != "explicit_hate"
-                work = work.loc[mask].copy()
-                labels_series = labels_series.loc[mask]
+                labels_series = labels_series.replace(
+                    {label: "hate" for label in IHC_STG1_HATE_LABELS}
+                )
             elif task == "stg2" and not keep_other:
                 mask = labels_series != "other"
                 work = work.loc[mask].copy()
@@ -367,7 +373,9 @@ def _build_label_mapping(
     # Ensure deterministic binary ordering with positive class at index 1
     if len(unique_vals) == 2:
         str_map = {str(v).lower(): v for v in unique_vals}
-        if "not_hate" in str_map and "implicit_hate" in str_map:
+        if "not_hate" in str_map and "hate" in str_map:
+            ordered = [str_map["not_hate"], str_map["hate"]]
+        elif "not_hate" in str_map and "implicit_hate" in str_map:
             ordered = [str_map["not_hate"], str_map["implicit_hate"]]
         elif 0 in unique_vals and 1 in unique_vals:
             ordered = [0, 1]
