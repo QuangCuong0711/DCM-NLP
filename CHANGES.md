@@ -2,7 +2,7 @@
 
 Code gốc: https://github.com/joonkeekim/hare-hate-speech, commit `d5fc676` (25/01/2024), copy nguyên folder.
 Dữ liệu + rationale GPT-3.5 của tác giả: thư mục Dropbox trong README gốc (còn sống ngày 08/12/2026):
-`implicit-hate.tar.gz`, `sbic.tar.gz`, `cross_eval.tar.gz`. Không commit dữ liệu này vào repo (notebook tự tải).
+`implicit-hate.tar.gz`, `sbic.tar.gz`, `cross_eval.tar.gz`. Không commit dữ liệu này vào repo (tải theo lệnh trong `README_DCM.md`).
 
 ## Sửa trong code tác giả (đánh dấu `[DCM-NLP]` trong file)
 
@@ -39,7 +39,6 @@ Không đổi công thức loss, prompt, target, siêu tham số.
 - `dcm/run_hare.py`: chạy 1 thí nghiệm với đúng siêu tham số trong `scripts/*.sh` (Adafactor, lr 5e-4 constant, 10 epoch, batch danh nghĩa 32, chọn theo `cls_f1` trên val), tự dùng `torchrun` khi có 2 GPU (batch thực 16, xem trên); `--smoke N` để chạy thử; `--fp16` tuỳ chọn; ghi thời gian, GPU vào `run_meta.json`.
 - `dcm/hare_eval.py`: chấm lại `best_model` theo luật chung: Acc, Macro-P/R/F1 (+ F1 lớp hate để so paper); 3 cách đoán (`gen` như paper, kèm `gen_topk`; `score@0`; `thr_tuned` = dò 401 phân vị của điểm trên val); `--drop_explicit` để có số riêng cho hate ngầm; ghi `test_predictions.csv` kèm lời giải thích để phân tích lỗi; nối 1 dòng vào `results/hare_results.csv`.
 - `dcm/analyze_errors.py`: sinh lại mọi số liệu phân tích trong báo cáo từ `results/*_ep10/test_predictions.csv` (CPU, ~1 phút).
-- `../notebooks/hare_kaggle.ipynb`: notebook Kaggle chạy toàn bộ. `hare_ih_*_run.ipynb`: các lần chạy thật (giữ output).
 
 ## Khác với paper (ghi vào báo cáo)
 - HARE (Fr/Co): 4 câu/GPU × 2 GPU × tích luỹ 4 (tác giả 8 × tích luỹ 4 trên 1 GPU). Lý do: 8 câu/GPU bị hết bộ nhớ T4 16 GB ở batch có rationale dài. Batch danh nghĩa 32, batch thực 16.
