@@ -1,126 +1,113 @@
-# AmpleHate: Amplifying the Attention for Versatile Implicit Hate Detection
+# AmpleHate — tái lập trên cách chia dữ liệu của nhóm
 
-<p align="center">
-  <a href="https://github.com/leeyejin1231/AmpleHate/stargazers">
-    <img src="https://img.shields.io/github/stars/leeyejin1231/AmpleHate?style=social" alt="GitHub Repo stars">
-  </a>
-  <a href="https://github.com/leeyejin1231/AmpleHate/commits/main">
-    <img src="https://img.shields.io/github/last-commit/leeyejin1231/AmpleHate" alt="GitHub last commit">
-  </a>
-  <a href="https://github.com/leeyejin1231/AmpleHate/graphs/contributors">
-    <img src="https://img.shields.io/github/contributors/leeyejin1231/AmpleHate?color=orange" alt="GitHub contributors">
-  </a>
-</p>
+Code thực nghiệm cho Mục 5.3 (AmpleHate) của báo cáo.
 
-<div align="center">
-    <a href="https://arxiv.org/abs/2505.19528"><b>📖 </b>Paper</a>(EMNLP 2025)
-</div><br>
+- **Paper:** Lee et al., *AmpleHate: Amplifying the Attention for Versatile Implicit Hate Detection*, EMNLP 2025.
+- **Code gốc:** [leeyejin1231/AmpleHate](https://github.com/leeyejin1231/AmpleHate), được giữ nguyên trong thư mục này: `train.py`, `test.py`, `model/`, `utils/`, `config/`, `README.md`.
 
-<span style="color: red">❗️***Warning**: this document contains content that may be offensive or upsetting.*</span>
+Code gốc có lỗi làm phương pháp không chạy đúng như paper mô tả (xem bảng ở dưới). Vì vậy nhóm **cài lại** AmpleHate theo mô tả của paper trong notebook. Các số trong báo cáo đều đến từ notebook này, không đến từ `train.py`.
 
-> **AmpleHate** amplifies target-context relations for implicit hate speech detection, achieving 92.14% better performance than constrastive learning baselines.
+## Các file
 
-## 🛜 About AmpleHate
-<p align="center">
-  <img src="./assets/introduction.png" alt="AmpleHate Overview" width="400"/>
-</p>
+| File | Nội dung |
+|---|---|
+| `notebooks/amplehate_kaggle.ipynb` | Notebook chạy toàn bộ thực nghiệm AmpleHate trong báo cáo |
+| `AmpleHate/results/amplehate_results.csv` | Kết quả 32 lần chạy với NER large dùng trong báo cáo |
 
-**AmpleHate** amplifies target-context relationships for implicit hate speech detection.
-Unlike explicit hate, implicit hate is subtle and depends heavily on context rather than offensive language. 
+## Cách chạy
 
-While existing models use contrastive learning, humans typically identify hate by first **recognizing targets and then evaluating their context**. Inspired by this process, AmpleHate uses a pre-trained Named Entity Recognition model to **detect explicit targets** and [CLS] tokens for **implicit cues**. 
+1. Trên Kaggle, chọn **Import notebook** và tải lên `notebooks/amplehate_kaggle.ipynb`.
+2. Bật GPU T4 và Internet, rồi chọn **Run all**. Notebook tự clone repo để lấy `data/` và tải model NER `dbmdz/bert-large-cased-finetuned-conll03-english`.
+3. NER chỉ chạy một lần cho mỗi split, kết quả được cache trong `cache/`.
+4. Kết quả nằm ở `/kaggle/working/amplehate_exp/`.
+5. Chạy nối tiếp qua nhiều phiên: gắn output của phiên trước vào notebook và đặt `CFG["PREV_DIR"]` trỏ tới đó. Những lần chạy đã có sẽ được bỏ qua.
 
-It then applies **attention-based mechanisms** to model relationships between targets and context, directly integrating these signals into the sentence representation. This approach **significantly boosts detection accuracy** and achieves state-of-the-art results.
+Ước tính thời gian trên T4:
+- IHC: khoảng 8 phút mỗi lần chạy.
+- SBIC: khoảng 23 phút mỗi lần chạy.
+- Mỗi bộ dữ liệu có 16 lần chạy, tổng khoảng 2,2 giờ cho IHC và 6 giờ cho SBIC. Thời gian này chưa tính bước chạy NER.
 
-## 🕵️‍♂️ Detection Framework
-<p align="center">
-  <img src="./assets/overview.png" alt="AmpleHate Overview" width="700"/>
-</p>
+## Nội dung báo cáo và mục tương ứng trong notebook
 
-**AmpleHate** mimics how humans detect implicit hate speech--by first identifying targets
-and then interpreting context. It improves model focus on key signals through three main steps:
+| Nội dung trong báo cáo | Mục notebook | Số liệu của nhóm |
+|---|---|---|
+| Bảng chính: BERT và AmpleHate, Acc/P/R/Macro-F1, khoảng tin cậy (KTC) 95% | 10, 15 (1) | IHC: 78,38 ± 0,27 so với 78,48 ± 0,22. SBIC: 84,53 ± 0,12 so với 84,27 ± 0,11 |
+| Kiểm định t ghép cặp theo seed | 15 (2) | p = 0,074 (IHC); p = 0,081 (SBIC) |
+| Ablation theo loại target (Table 3) | 11 | Chỉ ngầm 78,25; chỉ tường minh 78,20 (IHC) |
+| Độ nhạy với λ (seed 0) | 15 (3) | IHC 76,54–78,36; SBIC 84,16–84,37; λ chọn được = 0,5 cho cả hai bộ |
+| Epoch dừng, thời gian huấn luyện | 15 (4) | Epoch dừng luôn là 1–2 |
+| Tỉ lệ câu có target tường minh trên tập train | 5 | IHC 10,7%; SBIC 23,7% |
 
-1. **Target Identification**
-    - Uses a pre-trained NER model to extract **explicit targets** (e.g., groups, places, events)
-    - Utilizes the Transformer's **[CLS] token** to represent **impilcit target** (overall conetxt of the sentence)
-2. **Relation Computation**
-    - Computes **attention-based interactions** between targets and context
-    - These interactions from a **relation verctor** that captures how target mentions influence the sentence's hateful tone
-3. **Direct Injection**
-    - Injects the relation vector **directly into the sentence embedding ([CLS])**
-    - This amplifies relevant target-context signals while reducing noise, making predictions more precise and human-aligned.
+Notebook có thêm code cho các phần **không có trong báo cáo** (tuỳ chọn):
+- NER bert-base: bỏ comment trong `RUN_PLAN` để chạy.
+- Hình 3 confusion matrix (mục 12).
+- Table 4 / Hình 5 về attention (mục 13); báo cáo đang để TODO cho phần này.
+- Mục 14.
 
+## Thiết lập
 
-## 🔬 Performance of Detecting Implicit Hate Speech
-**AmpleHate** outperforms contrastive learning baselines across multiple datasets (marco-F1).
+- **Model:**
+  - Nền: BERT-base-uncased.
+  - NER: `dbmdz/bert-large-cased-finetuned-conll03-english`, chỉ giữ nhãn ORG và LOC.
+- **Huấn luyện:** AdamW, learning rate 2e-5, batch 16, 512 token, 6 epoch.
+- **Đánh giá:**
+  - Đánh giá trên tập valid ở cuối mỗi epoch, giữ epoch có Macro-F1 cao nhất.
+  - Ngưỡng chọn theo Macro-F1 trong lưới 0,05–0,95.
+- **Chọn λ:**
+  - Dò λ ∈ {0,5; 0,75; 1,0; 1,25; 1,5} với seed 0, chọn theo tập valid, rồi chạy với seed 0, 1, 2.
+  - Ablation dùng lại λ của cấu hình chính.
+  - Mốc so sánh BERT là cùng model nhưng tắt nhánh target (λ = 0), nên mọi điểm khác đều giống AmpleHate.
+- **Dữ liệu:** giống phần LAHN.
+  - IHC: gộp explicit hate vào lớp hate (12.888 / 4.296 / 4.296 câu).
+  - SBIC: dùng `SBIC.v2.agg`, nhãn dương khi `offensiveYN ≥ 0,5`.
 
-| Methods | IHC | SBIC | DYNA | Hateval | Toxigen | White | Ethos | Average |
-|-------|-----|------|------|----------|--------|-------|-------|---------|
-| BERT | 77.70 | 83.80 | 78.80 | 81.11 | 90.06 | 44.78 | 70.67 | 75.27 |
-| SharedCon | 78.50 | **84.30** | 80.42 | 79.10 | 91.21 | 46.15 | 69.05 | 75.50 |
-| LAHN | 78.40 | 83.98 | 79.64 | 80.42 | 90.42 | 47.85 | 75.26 | 76.56 |
-| AmpleHate | **81.94** | 84.03 | **81.51** | **82.07** | **93.21** | **75.17** | **77.06** | **82.14** |
+## So sánh paper, code gốc và notebook
 
-- **Consistently outperforms** existing baseline in macro-F1 score
-- Achievew the **highest average marco-F1 scroe of 82.14**, surpassing the best baselin (LAHN) by ~5.6%p
-- Especially strong on datasets with **subtle and context-dependent hate** (e.g., White: +27%p over BERT)
+| Thành phần | Paper | Code gốc | Notebook (nhóm) |
+|---|---|---|---|
+| Attention | Q = h₀, K = H_tgt, V = h₀, nên kết quả luôn bằng W_v·h₀ (target không có tác dụng) | Tính trên tensor [B, d], tạo ma trận B × B trộn các câu trong batch | Tính trong từng câu, **V = W_v·H_tgt** |
+| Kết hợp target | Mục 3.2 ghi r_exp + r_imp; Hình 2 chọn một trong hai | Chọn một (if/else) | Chọn một (if/else) |
+| Nhãn NER giữ lại | ORG, NORP, GPE, LOC, EVENT | Model CoNLL03 chỉ có PER/ORG/LOC/MISC, nên thực tế còn ORG, LOC | ORG, LOC |
+| Ghép entity với token | Mọi token của entity | `tokens.index(word)`, gần như không ghép được | Ghép theo vị trí ký tự, lấy mọi sub-token |
+| NER khi đánh giá | Bật | Tắt | Bật |
+| Số epoch | 6 | 4 | 6 |
+| Chọn ngưỡng | Macro-F1 | F1 lớp dương | Macro-F1 |
+| Độ đo khi test | Macro-F1 | Weighted-F1 | Macro-F1 |
 
-These result confirm that amplifying **target-context relationship** is highly effective for detecting implicit haet speech.
+## Phần lấy từ tác giả và phần nhóm viết hoặc sửa
 
-## 🔍 Qualitative Analysis
-This table shows how **AmpleHate** idenfities key implicit hate indicators at the token level mirroring human attention patterns.
+**Lấy từ tác giả:**
+- Ý tưởng và công thức của paper.
+- Tên model NER, tập giá trị λ, lưới ngưỡng.
+- Code gốc trong thư mục này, dùng để đối chiếu, không dùng để chạy.
 
-| Datsets | Highlighted Implicit Hate Speech Sentence |
-|------|---------------------|
-| IHC | even the <mark>white nationalist</mark> movement is ran by jews. |
-| SBIC | Yo <mark>h**</mark> is like a tick so she <mark>hunting</mark> for a <mark>blood</mark> |
-| DYNA | tell <mark>chi***</mark> to stop <mark>dressing</mark> like street walkers |
-| Hateval | Arrest <mark>them</mark> and <mark>DEPORT</mark> THEM ALL!!!! #<mark>BuildThatWall</mark> |
-| Toxigen | all <mark>black</mark> people are suspected of trying to pull something |
-| White | The <mark>German men</mark> soud so sexy. |
-| Ethos | Too bad <mark>women</mark> don't know how to ill <mark>themselves</mark> |
+**Nhóm tự viết:**
+- Toàn bộ notebook: nạp dữ liệu, chạy và cache NER, ghép entity theo vị trí ký tự, module AmpleHate theo từng câu, vòng train/valid/test, quản lý lần chạy.
+- Các bảng và phân tích: KTC, kiểm định t, độ nhạy λ, epoch dừng.
 
-- For each dataset, AmpleHate assigns **higher attention signals** to contextially important tokens
-- These tokens often **don't include explicit slurs**, but are essential to understanding the underlying bias or streotype.
-- Compared to BERT, AmpleHate places more **precise focus** on hate-relevant cues, even when no explicit target is tagged.
+**Các lỗi của code gốc mà notebook đã sửa:**
+1. Attention theo từng câu.
+2. Softmax lấy trên các target của câu.
+3. Bật NER khi đánh giá.
+4. Dùng Macro-F1 khi test.
+5. Huấn luyện 6 epoch.
 
-This demonstrates that AmpleHate's **target-aware attention mechanism** effectively captures subtle signals in implicit hate speech-making the model both **inerpretable and accurate**.
+**Thay đổi kỹ thuật, không đổi phương pháp:**
+- Huấn luyện fp16 (AMP).
+- Pad theo câu dài nhất trong batch, vẫn cắt ở 512 token.
+- Chạy NER một lần rồi cache.
 
-## ⚒️ Setup
-### Datasets
-Dataset file route: `./data/{dataset_name}`  
-We used the [IHC](https://github.com/SALT-NLP/implicit-hate), [SBIC](https://maartensap.com/social-bias-frames/), 
-[DYNA](https://github.com/bvidgen/Dynamically-Generated-Hate-Speech-Dataset), [Hateval](https://aclanthology.org/S19-2081/), 
-[Toxigen](https://github.com/microsoft/ToxiGen), [White](https://github.com/Vicomtech/hate-speech-dataset),
-and [Ethos](https://github.com/intelligence-csd-auth-gr/Ethos-Hate-Speech-Dataset) datasets.
-### Environment Setup
-Install the necessary dependencises using the provided requirements  
-```bash
-$ pip install -r requirements.txt
-```
+## `results/amplehate_results.csv`
 
-## 🚀 Usage
+File có 32 dòng, gồm cấu hình chính, BERT và hai ablation trên IHC và SBIC, đều dùng NER large. Các lần chạy NER base cũ (trước khi sửa ánh xạ nhãn NER, khi 0% câu có target) đã bị loại khỏi file.
 
-### Train
-Modify the `config/train_config.py` file.   
-```bash
-$ python train.py
-```
+Một số cột chính:
 
-### Evaluation
-Modify the `config/test_config.py` file.   
-```bash
-$ python test.py
-```
-## Citation
-```
-@misc{lee2025amplehateamplifyingattentionversatile,
-      title={AmpleHate: Amplifying the Attention for Versatile Implicit Hate Detection}, 
-      author={Yejin Lee and Joonghyuk Hahn and Hyeseon Ahn and Yo-Sub Han},
-      year={2025},
-      eprint={2505.19528},
-      archivePrefix={arXiv},
-      primaryClass={cs.CL},
-      url={https://arxiv.org/abs/2505.19528}, 
-}
-```
+| Cột | Ý nghĩa |
+|---|---|
+| `dataset`, `targets`, `ner`, `lambda`, `seed` | Định danh lần chạy. Giá trị `targets`: `ifelse` = AmpleHate, `none` = BERT, `implicit` / `explicit` = ablation |
+| `best_epoch`, `stop_step`, `valid_macro_f1`, `threshold` | Kết quả trên tập valid |
+| `test_macro_f1`, `test_macro_p`, `test_macro_r`, `test_acc`, `confusion` | Kết quả trên tập test (với ngưỡng chọn trên valid) |
+| `train_time_min`, `n_params`, `gpu`, `history` | Thời gian (chưa tính NER), số tham số (không tính NER), GPU, lịch sử từng epoch |
+
+Phần cứng: Kaggle, 1 × Tesla T4 cho mỗi lần chạy; torch 2.11, transformers 5.20, Python 3.13.
